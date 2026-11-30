@@ -1,0 +1,1563 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>幕布 · 可用原型（PC / 移动端）</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 18V6l8 7 8-7v12' stroke='%23111' stroke-width='2.2' fill='none' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+<!--
+  幕布复刻 · 可用原型
+  - 单文件，双击即开；数据在内存里，刷新重置（这是原型，不是产品）
+  - PC 端：侧边栏文件夹树 + 大纲编辑 + 一键导图
+  - 移动端：底部 Tab + 编辑页底部工具栏
+  键盘：Enter 同级 / Tab 降级 / Shift+Tab 升级 / 空行 Backspace 删除
+-->
+<style>
+*,*::before,*::after{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",Roboto,sans-serif;
+  color:#1A1A1A;background:#EDEEF1;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  overflow:hidden;
+}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;}
+h1,h2,h3,p{margin:0;font-weight:inherit;}
+input{font:inherit;}
+
+/* ============ 陈列台 ============ */
+.board{
+  position:fixed;inset:0;display:flex;flex-direction:column;
+  background:
+    radial-gradient(1200px 520px at 50% -6%, #F8F9FB 0%, rgba(248,249,251,0) 62%),
+    radial-gradient(900px 700px at 50% 108%, #E4E6EB 0%, rgba(228,230,235,0) 60%),
+    #EDEEF1;
+}
+.board-head{
+  flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;
+  gap:16px;padding:16px 24px 10px;
+}
+.bh-left{display:flex;align-items:baseline;gap:10px;min-width:0;}
+.bh-tag{
+  font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;
+  color:#6E7078;background:#fff;border:1px solid #DFE1E6;
+  padding:3px 7px;border-radius:5px;line-height:1;transform:translateY(-1px);
+}
+.bh-title{font-size:13.5px;font-weight:600;color:#26262A;letter-spacing:.01em;}
+.bh-desc{
+  font-size:12px;color:#8A8C94;line-height:1.5;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.bh-right{display:flex;align-items:center;gap:8px;flex:0 0 auto;}
+.bh-dev{display:flex;background:#E2E4E9;border-radius:7px;padding:2px;gap:2px;}
+.bh-dev b{
+  font-size:11.5px;font-weight:500;color:#5C5E66;
+  padding:5px 11px;border-radius:5px;line-height:1;cursor:pointer;
+  transition:background .16s,color .16s;
+}
+.bh-dev b:hover{color:#26262A;}
+.bh-dev b.on{background:#fff;color:#1B1B1D;box-shadow:0 1px 2px rgba(0,0,0,.1),0 0 0 .5px rgba(0,0,0,.04);}
+
+.stage-wrap{
+  flex:1 1 auto;min-height:0;
+  display:flex;align-items:center;justify-content:center;
+  padding:12px 24px 88px;overflow:hidden;
+}
+.stage-holder{position:relative;flex:0 0 auto;}
+.stage{
+  --s:1;
+  width:1468px;height:680px;
+  display:flex;align-items:center;justify-content:center;gap:48px;
+  transform:scale(var(--s));transform-origin:top left;will-change:transform;
+}
+.stage.solo{width:320px;}
+.stage.solo .win{display:none;}
+.stage.only-pc .phone{display:none;}
+.stage.only-pc{width:1100px;}
+
+/* ============ 壳：macOS 窗口 ============ */
+.win{
+  position:relative;flex:0 0 auto;
+  width:1100px;height:680px;
+  display:flex;flex-direction:column;
+  border-radius:12px;overflow:hidden;background:#fff;
+  box-shadow:
+    0 0 0 .8px rgba(0,0,0,.1),0 1px 2px rgba(0,0,0,.06),
+    0 12px 26px -12px rgba(20,22,30,.26),0 44px 80px -34px rgba(20,22,30,.3);
+}
+.win-bar{
+  flex:0 0 42px;height:42px;display:flex;align-items:center;gap:14px;
+  padding:0 15px;background:#F5F5F6;border-bottom:1px solid #E4E4E7;
+  position:relative;z-index:5;user-select:none;
+}
+.lights{display:flex;gap:8px;flex:0 0 auto;}
+.lights i{display:block;width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 .6px rgba(0,0,0,.14);}
+.lights i:nth-child(1){background:#FF5F57;}
+.lights i:nth-child(2){background:#FEBC2E;}
+.lights i:nth-child(3){background:#28C840;}
+.win-title{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  font-size:12.5px;font-weight:500;color:#6E7078;white-space:nowrap;
+}
+.win-body{flex:1 1 auto;min-height:0;display:flex;overflow:hidden;background:#fff;}
+
+/* ============ 壳：iPhone ============ */
+.phone{
+  position:relative;flex:0 0 auto;width:320px;height:660px;
+  border-radius:52px;padding:11px;
+  background:linear-gradient(96deg,#5C6068 0%,#3A3D44 6%,#7A7E86 13%,#2E3137 26%,#54585F 42%,#33363C 58%,#767A82 76%,#2B2E33 90%,#575B62 100%);
+  box-shadow:
+    0 0 0 .8px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.16),
+    0 18px 34px -14px rgba(20,22,30,.34),0 46px 80px -34px rgba(20,22,30,.3);
+}
+.phone::before,.phone::after{
+  content:"";position:absolute;left:-2px;width:2px;border-radius:2px;
+  background:linear-gradient(180deg,#6C7078,#2C2F34);
+}
+.phone::before{top:150px;height:34px;}
+.phone::after{top:196px;height:58px;}
+.ph-screen{position:relative;width:100%;height:100%;border-radius:41px;overflow:hidden;background:#fff;display:flex;flex-direction:column;}
+.island{
+  position:absolute;top:8px;left:50%;transform:translateX(-50%);
+  width:94px;height:25px;border-radius:13px;background:#000;z-index:40;
+}
+.island::after{
+  content:"";position:absolute;right:9px;top:50%;transform:translateY(-50%);
+  width:7px;height:7px;border-radius:50%;
+  background:radial-gradient(circle at 34% 30%,#2B3A55 0%,#10202F 55%,#060B10 100%);
+  box-shadow:inset 0 0 0 .6px rgba(120,160,220,.35);
+}
+.ph-status{
+  position:absolute;top:0;left:0;right:0;height:44px;z-index:35;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 22px 0 26px;pointer-events:none;
+}
+.ph-time{font-size:13px;font-weight:600;color:#111;}
+.ph-sig{display:flex;align-items:center;gap:4.5px;}
+.ph-home{
+  position:absolute;bottom:6px;left:50%;transform:translateX(-50%);
+  width:122px;height:4.5px;border-radius:3px;background:#111;opacity:.82;z-index:36;pointer-events:none;
+}
+.ph-content{
+  position:absolute;inset:0;padding-top:44px;padding-bottom:20px;
+  display:flex;flex-direction:column;min-height:0;
+}
+
+/* ============ PC 应用 ============ */
+.app{display:flex;width:100%;height:100%;font-size:13px;color:#1A1A1A;}
+
+/* --- 侧边栏 --- */
+.sb{
+  flex:0 0 198px;width:198px;display:flex;flex-direction:column;min-height:0;
+  background:#FBFBFC;border-right:1px solid #EDEDF0;
+}
+.sb-ws{
+  flex:0 0 auto;display:flex;align-items:center;gap:7px;
+  padding:11px 10px 9px;cursor:pointer;border-radius:6px;margin:2px 6px 0;
+}
+.sb-ws:hover{background:#F2F2F5;}
+.sb-logo{width:17px;height:17px;flex:0 0 auto;display:grid;place-items:center;color:#1A1A1A;}
+.sb-name{
+  font-size:12.5px;font-weight:600;color:#232326;flex:1 1 auto;min-width:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.sb-ws .cv{color:#9C9DA4;flex:0 0 auto;}
+
+.sb-search{
+  flex:0 0 auto;display:flex;align-items:center;gap:6px;
+  margin:6px 8px 8px;height:28px;padding:0 7px;
+  background:#F1F1F4;border:1px solid transparent;border-radius:6px;
+  color:#9C9DA4;font-size:11px;
+}
+.sb-search:hover{background:#EDEDF1;}
+.sb-search .grow{flex:1 1 auto;}
+.sb-search kbd{font:inherit;font-size:10px;color:#AFAFB6;}
+.sb-ava{
+  width:19px;height:19px;border-radius:50%;flex:0 0 auto;
+  background:linear-gradient(135deg,#C3C8D6,#8C94AB);
+  display:grid;place-items:center;font-size:8.5px;font-weight:700;color:#fff;
+}
+
+.sb-quick{flex:0 0 auto;padding:0 8px 6px;}
+.sb-q{
+  display:flex;align-items:center;gap:7px;height:28px;padding:0 7px;border-radius:5px;
+  font-size:12.5px;color:#3A3B40;cursor:pointer;
+}
+.sb-q:hover{background:#F2F2F5;}
+.sb-q .badge{
+  font-size:8.5px;font-weight:700;letter-spacing:.04em;color:#fff;
+  background:#3B6BE8;padding:1.5px 4px;border-radius:3px;line-height:1;
+}
+.sb-q .ic{color:#7B7C84;flex:0 0 auto;}
+
+.sb-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;padding:0 8px 8px;scrollbar-width:none;}
+.sb-scroll::-webkit-scrollbar{display:none;}
+.sb-group{
+  display:flex;align-items:center;gap:6px;
+  padding:11px 7px 4px;font-size:10.5px;font-weight:600;
+  letter-spacing:.06em;color:#9FA0A8;text-transform:uppercase;
+}
+.sb-group .add{
+  margin-left:auto;width:16px;height:16px;border-radius:4px;
+  display:grid;place-items:center;color:#A9AAB1;font-size:13px;line-height:1;
+}
+.sb-group .add:hover{background:#E9E9EE;color:#3A3B40;}
+
+.sb-row{
+  display:flex;align-items:center;gap:7px;
+  height:27px;padding:0 7px;border-radius:5px;
+  font-size:12.5px;color:#3A3B40;cursor:pointer;
+  white-space:nowrap;overflow:hidden;
+}
+.sb-row:hover{background:#F2F2F5;}
+.sb-row.on{background:#EBEDF5;color:#1B1E2B;font-weight:500;}
+.sb-row .ic{flex:0 0 auto;color:#8E8F97;display:flex;}
+.sb-row.on .ic{color:#3B6BE8;}
+.sb-row .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.sb-row .ct{font-size:10px;color:#B4B5BC;flex:0 0 auto;}
+.sb-row .cv{
+  flex:0 0 auto;color:#B4B5BC;width:12px;display:flex;justify-content:center;
+  transition:transform .14s;
+}
+.sb-row.open .cv{transform:rotate(90deg);}
+
+.sb-fold{
+  width:11px;height:11px;border-radius:2.5px;flex:0 0 auto;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.06);
+}
+
+.sb-foot{
+  flex:0 0 auto;border-top:1px solid #EFEFF2;padding:6px 8px 8px;
+}
+.sb-foot .sb-row{height:26px;font-size:12px;color:#5E5F67;padding:0 7px;}
+.sb-foot .sb-row .ic{color:#9A9BA3;}
+.sb-foot-2{display:flex;gap:2px;}
+.sb-foot-2 .sb-row{flex:1 1 0;min-width:0;gap:5px;}
+
+/* --- 主区 --- */
+.main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;position:relative;}
+.tb{
+  flex:0 0 42px;height:42px;display:flex;align-items:center;gap:10px;
+  padding:0 14px;border-bottom:1px solid #F0F0F3;
+}
+.tb-crumb{
+  display:flex;align-items:center;gap:6px;font-size:11.5px;color:#A2A3AA;
+  min-width:0;flex:1 1 auto;
+}
+.tb-crumb button{color:#A2A3AA;font-size:11.5px;padding:2px 0;}
+.tb-crumb button:hover{color:#3B6BE8;}
+.tb-crumb b{color:#3A3B40;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tb-right{display:flex;align-items:center;gap:6px;flex:0 0 auto;}
+.tb-saved{font-size:11px;color:#B4B5BC;margin-right:2px;}
+.tb-map{
+  height:26px;padding:0 10px;border-radius:5px;
+  background:#3B6BE8;color:#fff;font-size:11.5px;font-weight:500;
+  display:inline-flex;align-items:center;gap:5px;
+  box-shadow:0 1px 2px rgba(59,107,232,.24);
+  transition:background .14s;
+}
+.tb-map:hover{background:#3059CC;}
+.tb-map.on{background:#1F2533;}
+.tb-ic{
+  width:26px;height:26px;border-radius:5px;display:grid;place-items:center;color:#8A8B93;
+  transition:background .12s,color .12s;
+}
+.tb-ic:hover{background:#F3F3F6;color:#33343A;}
+
+.canvas{flex:1 1 auto;min-height:0;position:relative;overflow:hidden;}
+
+/* --- 文档编辑 --- */
+.doc{
+  height:100%;overflow-y:auto;scrollbar-width:none;
+  padding:34px 40px 40px 148px;
+}
+.doc::-webkit-scrollbar{display:none;}
+.doc-inner{max-width:660px;}
+.doc-title{
+  font-size:21px;font-weight:700;line-height:1.4;letter-spacing:-.01em;
+  color:#141518;outline:none;padding:2px 0;
+}
+.doc-title:empty::before{content:"无标题";color:#C7C8CE;}
+.doc-sub{
+  margin-top:9px;font-size:11px;color:#B0B1B8;display:flex;align-items:center;gap:7px;
+}
+.doc-sub i{width:3px;height:3px;border-radius:50%;background:#D6D7DC;display:block;}
+
+/* --- 大纲 --- */
+.ol{margin-top:22px;--ind:24px;--lh:22px;}
+.ln{
+  position:relative;
+  display:flex;align-items:flex-start;
+  padding-left:calc(var(--d) * var(--ind));
+  min-height:var(--lh);
+}
+.ln[data-lv="0"]{margin-top:9px;}
+.ln:first-child{margin-top:0;}
+
+.gd{position:absolute;inset:0;pointer-events:none;}
+.gd i{position:absolute;top:0;bottom:0;width:1px;background:#DDDEE6;}
+.ln.lv0 .gd i{background:#DDDEE6;}
+
+/* 有子节点的行，自己的竖线从圆点下方起 */
+.ln.has-kids:not(.folded)::after{
+  content:"";position:absolute;width:1px;background:#DDDEE6;
+  left:calc(var(--d) * var(--ind) + 7.5px);
+  top:15px;bottom:0;
+}
+.ln[data-lv="0"].has-kids:not(.folded)::after{top:19px;}
+
+.bul{
+  position:relative;flex:0 0 15px;width:15px;height:var(--lh);
+  display:grid;place-items:center;cursor:pointer;
+}
+.dot{
+  width:4.5px;height:4.5px;border-radius:50%;background:#8E8F97;display:block;
+  transition:background .12s,opacity .12s;
+}
+.ln[data-lv="0"] .dot{width:5.5px;height:5.5px;background:#4A4B52;}
+.ln.done .dot{background:#C6C7CD;}
+/* 淡色圆环：表示这一行可以折叠 */
+.bul .rg{
+  position:absolute;width:11px;height:11px;border-radius:50%;
+  border:1px solid #D2D4DC;opacity:0;transition:opacity .12s;
+}
+.ln.has-kids .bul .rg{opacity:1;}
+/* 三角：hover 或已折叠时替代圆点 */
+.bul .tri{
+  position:absolute;width:0;height:0;opacity:0;
+  border-left:4.5px solid #9A9BA3;
+  border-top:3.4px solid transparent;border-bottom:3.4px solid transparent;
+  transition:opacity .12s,transform .14s;
+}
+.ln.has-kids .bul:hover .dot,
+.ln.has-kids.folded .dot{opacity:0;}
+.ln.has-kids .bul:hover .rg,
+.ln.has-kids.folded .rg{opacity:0;}
+.ln.has-kids .bul:hover .tri,
+.ln.has-kids.folded .tri{opacity:1;}
+.ln.folded .bul .tri{transform:rotate(90deg);}
+
+.tx{
+  flex:1 1 auto;min-width:0;
+  font-size:13.5px;line-height:var(--lh);color:#2E2F35;
+  padding:0 4px 0 2px;outline:none;white-space:pre-wrap;word-break:break-word;
+}
+.ln[data-lv="0"] .tx{font-size:14.5px;font-weight:600;color:#141518;line-height:26px;}
+.ln[data-lv="0"] .bul{height:26px;}
+.ln.done .tx{color:#AAABB2;text-decoration:line-through;text-decoration-thickness:1px;}
+
+.doc-add{
+  display:flex;align-items:center;gap:6px;
+  height:24px;margin-top:6px;padding-left:15px;
+  font-size:12px;color:#B4B5BC;cursor:pointer;border-radius:4px;width:fit-content;
+}
+.doc-add:hover{color:#3B6BE8;}
+
+/* --- 文件夹视图 --- */
+.fv{height:100%;overflow-y:auto;scrollbar-width:none;padding:26px 32px 32px;}
+.fv::-webkit-scrollbar{display:none;}
+.fv-head{display:flex;align-items:center;gap:10px;margin-bottom:18px;}
+.fv-title{font-size:18px;font-weight:700;color:#141518;}
+.fv-count{font-size:11.5px;color:#B0B1B8;}
+.fv-acts{margin-left:auto;display:flex;gap:6px;}
+.fv-btn{
+  height:26px;padding:0 9px;border-radius:5px;font-size:11.5px;color:#5E5F67;
+  border:1px solid #E6E6EA;display:inline-flex;align-items:center;gap:4px;
+}
+.fv-btn:hover{background:#F6F6F8;border-color:#DADAE0;}
+.fv-btn.pri{background:#3B6BE8;color:#fff;border-color:#3B6BE8;}
+.fv-btn.pri:hover{background:#3059CC;}
+
+.fv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:12px;}
+.fv-card{
+  border:1px solid #EDEDF0;border-radius:9px;padding:11px 12px 10px;
+  cursor:pointer;background:#fff;transition:border-color .14s,box-shadow .14s,transform .14s;
+}
+.fv-card:hover{border-color:#D8D9E0;box-shadow:0 4px 12px -6px rgba(20,22,30,.18);transform:translateY(-1px);}
+.fv-card .t{font-size:12.5px;font-weight:600;color:#22232A;line-height:1.45;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.9em;}
+.fv-card .m{margin-top:7px;font-size:10px;color:#B4B5BC;display:flex;align-items:center;gap:5px;}
+.fv-card .m i{width:2.5px;height:2.5px;border-radius:50%;background:#DDDEE3;display:block;}
+.fv-card.doc .bar{height:3px;border-radius:2px;margin-bottom:9px;background:var(--bar,#E5E7F0);}
+.fv-card.fold{
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  gap:8px;min-height:104px;background:#FBFBFC;
+}
+.fv-card.fold .fi{width:34px;height:26px;border-radius:0 4px 4px 4px;position:relative;}
+.fv-card.fold .fi::before{
+  content:"";position:absolute;left:0;top:-6px;width:16px;height:8px;border-radius:3px 3px 0 0;background:inherit;
+}
+.fv-card.fold .t{font-size:12px;text-align:center;min-height:0;}
+.fv-empty{font-size:12.5px;color:#B4B5BC;padding:18px 2px;}
+
+/* --- 导图 --- */
+.mv{height:100%;position:relative;background:#FCFCFD;}
+.mv svg{display:block;width:100%;height:100%;}
+.mv-zoom{
+  position:absolute;right:16px;bottom:14px;display:flex;align-items:center;
+  background:#fff;border:1px solid #E7E7EB;border-radius:6px;
+  box-shadow:0 2px 6px rgba(0,0,0,.06);padding:2px;font-size:11px;color:#7C7D85;
+}
+.mv-zoom b{width:24px;height:22px;display:grid;place-items:center;border-radius:4px;cursor:pointer;}
+.mv-zoom b:hover{background:#F3F3F6;}
+
+/* --- 侧边栏新建菜单 --- */
+.pop{
+  position:absolute;z-index:60;min-width:142px;
+  background:#fff;border:1px solid #E6E6EA;border-radius:8px;
+  box-shadow:0 12px 28px -10px rgba(20,22,30,.28),0 2px 6px rgba(20,22,30,.08);
+  padding:4px;
+}
+.pop div{
+  display:flex;align-items:center;gap:8px;
+  height:28px;padding:0 8px;border-radius:5px;font-size:12.5px;color:#3A3B40;cursor:pointer;
+}
+.pop div:hover{background:#F3F3F6;}
+.pop div .ic{color:#8A8B93;}
+
+/* ============ 移动端 ============ */
+.m{position:relative;display:flex;flex-direction:column;height:100%;background:#fff;}
+.m-head{
+  flex:0 0 auto;display:flex;align-items:flex-end;justify-content:space-between;
+  padding:6px 16px 9px;
+}
+.m-head h1{font-size:24px;font-weight:700;letter-spacing:-.015em;color:#131417;}
+.m-acts{display:flex;align-items:center;gap:13px;padding-bottom:3px;color:#7C7D85;}
+.m-tip{padding:0 16px 9px;font-size:10.5px;color:#B0B1B8;display:flex;align-items:center;gap:5px;}
+.m-tip i{width:4px;height:4px;border-radius:50%;background:#37C25E;display:block;}
+.m-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;padding-bottom:12px;scrollbar-width:none;}
+.m-scroll::-webkit-scrollbar{display:none;}
+.m-sec{
+  display:flex;align-items:center;
+  padding:8px 16px 4px;font-size:10px;font-weight:600;
+  letter-spacing:.08em;color:#ADADB4;text-transform:uppercase;
+}
+.m-sec .add{margin-left:auto;font-size:15px;color:#B4B5BC;line-height:1;padding:0 2px;}
+
+.m-row{
+  display:flex;align-items:center;gap:10px;
+  padding:7.5px 16px;cursor:pointer;
+}
+.m-row:active{background:#F7F7F9;}
+.m-ic{
+  flex:0 0 auto;width:24px;height:24px;border-radius:6px;
+  background:#F3F4F8;display:grid;place-items:center;color:#9A9CA8;
+}
+.m-ic.fold{background:#F8F1E8;color:#BE9B6A;}
+.m-t{flex:1 1 auto;min-width:0;}
+.m-t b{
+  display:block;font-size:13px;font-weight:500;color:#22232A;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.m-t em{display:block;font-style:normal;font-size:10px;color:#B0B1B8;margin-top:2px;}
+.m-cnt{font-size:10.5px;color:#B4B5BC;flex:0 0 auto;}
+
+.m-fab{
+  position:absolute;right:16px;bottom:74px;z-index:20;
+  width:46px;height:46px;border-radius:50%;background:#1B1B1D;color:#fff;
+  display:grid;place-items:center;
+  box-shadow:0 5px 14px rgba(0,0,0,.24),0 1px 3px rgba(0,0,0,.18);
+}
+.m-tab{
+  flex:0 0 auto;height:54px;border-top:1px solid #EFEFF2;
+  display:flex;align-items:center;padding:0 6px 4px;background:#fff;
+}
+.m-tab div{
+  flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding-top:7px;color:#B3B4BB;font-size:9.5px;
+}
+.m-tab div.on{color:#1B1B1D;}
+.m-tab div.on svg{opacity:1;}
+.m-tab svg{opacity:.85;}
+
+/* 移动端编辑页 */
+.mv2{display:flex;flex-direction:column;height:100%;background:#fff;}
+.mv2-head{
+  flex:0 0 auto;height:44px;display:flex;align-items:center;gap:4px;padding:0 8px;
+}
+.mv2-head .bk{width:30px;height:30px;display:grid;place-items:center;color:#5A5B63;}
+.mv2-head .grow{flex:1 1 auto;}
+.mv2-head .act{
+  height:26px;padding:0 8px;border-radius:5px;font-size:11px;color:#5A5B63;
+  display:inline-flex;align-items:center;gap:4px;
+}
+.mv2-head .act.on{background:#1B1B1D;color:#fff;}
+.mv2-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:4px 16px 8px;scrollbar-width:none;}
+.mv2-body::-webkit-scrollbar{display:none;}
+.mv2-title{
+  font-size:17.5px;font-weight:700;line-height:1.4;color:#141518;
+  outline:none;padding:2px 0;margin-bottom:12px;
+}
+.mv2-title:empty::before{content:"无标题";color:#C7C8CE;}
+.m-ol{margin-top:0;--ind:18px;--lh:23px;}
+.m-ol .ln{padding-left:calc(var(--d) * var(--ind));}
+.m-ol .ln.has-kids:not(.folded)::after{left:calc(var(--d) * var(--ind) + 7.5px);}
+.m-ol .tx{font-size:13.5px;}
+.m-ol .ln[data-lv="0"] .tx{font-size:14.5px;}
+
+/* 底部工具栏（手机没有快捷键，靠它做层级操作） */
+.mv2-bar{
+  flex:0 0 auto;display:flex;align-items:center;gap:3px;
+  padding:6px 8px;border-top:1px solid #EFEFF2;background:#fff;
+}
+.mv2-bar b{
+  flex:1 1 0;min-width:0;height:30px;border-radius:6px;
+  display:flex;align-items:center;justify-content:center;gap:3px;
+  font-size:10px;font-weight:500;color:#4E4F57;background:#F5F5F8;
+  white-space:nowrap;transition:background .12s,color .12s;
+}
+.mv2-bar b:active{background:#E9E9EF;}
+.mv2-bar b.hi{background:#EEF1FB;color:#2F53B5;}
+.mv2-bar b.ic{flex:0 0 32px;background:none;color:#8A8B93;}
+
+/* 移动端导图工具栏 */
+.mv2-mapbar{
+  flex:0 0 auto;display:flex;align-items:center;gap:6px;
+  padding:7px 10px;border-top:1px solid #EFEFF2;
+}
+.mv2-mapbar b{
+  height:28px;padding:0 9px;border-radius:6px;font-size:10.5px;color:#5A5B63;
+  background:#F5F5F8;display:inline-flex;align-items:center;gap:4px;
+}
+.mv2-mapbar b.pri{margin-left:auto;background:#1B1B1D;color:#fff;}
+
+/* ============ 弹层 ============ */
+.mask{
+  position:fixed;inset:0;z-index:200;display:none;
+  align-items:center;justify-content:center;background:rgba(18,19,24,.34);
+  backdrop-filter:blur(1.5px);
+}
+.mask.on{display:flex;}
+.dlg{
+  width:300px;background:#fff;border-radius:12px;padding:18px;
+  box-shadow:0 24px 60px -18px rgba(10,12,18,.4),0 0 0 .5px rgba(0,0,0,.06);
+}
+.dlg-t{font-size:14px;font-weight:600;color:#1A1A1A;margin-bottom:12px;}
+.dlg-i{
+  width:100%;height:34px;padding:0 10px;border-radius:7px;
+  border:1px solid #E2E2E7;font-size:13px;color:#22232A;outline:none;background:#FBFBFC;
+}
+.dlg-i:focus{border-color:#3B6BE8;background:#fff;box-shadow:0 0 0 3px rgba(59,107,232,.12);}
+.dlg-a{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;}
+.dlg-a button{
+  height:30px;padding:0 14px;border-radius:6px;font-size:12.5px;color:#5E5F67;
+}
+.dlg-a button:hover{background:#F3F3F6;}
+.dlg-a .pri{background:#3B6BE8;color:#fff;}
+.dlg-a .pri:hover{background:#3059CC;}
+
+/* ============ 响应式 ============ */
+@media (max-width:820px){
+  .board-head{padding:12px 14px 8px;flex-wrap:wrap;gap:8px;}
+  .bh-desc{display:none;}
+  .stage-wrap{padding:8px 12px 84px;}
+}
+@media (max-width:620px){
+  .bh-title{display:none;}
+  .bh-left{gap:0;flex:0 1 auto;overflow:hidden;}
+  .bh-dev b{padding:5px 9px;font-size:11px;}
+  .bh-tag{padding:2px 6px;font-size:9px;}
+  .board-head{padding:10px 12px 6px;}
+}
+</style>
+</head>
+<body>
+<div class="board">
+  <header class="board-head">
+    <div class="bh-left">
+      <span class="bh-tag">原型</span>
+      <span class="bh-title">幕布 · PC 与移动端</span>
+      <span class="bh-desc" id="bhDesc">文件夹、文档、大纲编辑、导图——都能点</span>
+    </div>
+    <div class="bh-right">
+      <div class="bh-dev" id="devSeg">
+        <b data-dev="all" class="on">全部</b>
+        <b data-dev="pc">PC</b>
+        <b data-dev="m">移动</b>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage-wrap">
+    <div class="stage-holder" id="holder"><div class="stage" id="stage"></div></div>
+  </main>
+</div>
+
+<div class="mask" id="mask">
+  <div class="dlg">
+    <div class="dlg-t" id="dlgT">新建文件夹</div>
+    <input class="dlg-i" id="dlgI" placeholder="名称" autocomplete="off">
+    <div class="dlg-a">
+      <button data-act="dlg-cancel">取消</button>
+      <button class="pri" data-act="dlg-ok" id="dlgOk">创建</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ==========================================================
+   1. 数据
+   ========================================================== */
+let UID = 1000;
+const nid = () => 'x' + (++UID);
+
+const FOLDER_TINT = ['#C9D3F0','#D9E8D2','#F2DFC6','#E8D3E4','#CFE1EC','#E2DCC6'];
+
+function mkOutline(rows){
+  // rows: [ [level, text] ]
+  return rows.map(([level, text]) => ({
+    id: nid(), text, level, done:false, collapsed:false
+  }));
+}
+
+const DOC_PLAN = mkOutline([
+  [0,'产品设计'],
+  [1,'设计系统重构'],
+  [2,'统一组件库 v3'],
+  [2,'设计令牌：色彩 / 间距 / 圆角'],
+  [1,'交互原型：大纲与导图同屏'],
+  [0,'技术架构'],
+  [1,'前端性能'],
+  [2,'首屏 < 1s'],
+  [2,'包体拆分与预加载'],
+  [1,'数据同步'],
+  [2,'冲突合并策略'],
+  [0,'团队建设'],
+  [1,'招聘 · 前端 2 人'],
+  [1,'双周内部分享'],
+  [0,'增长'],
+  [1,'内容运营'],
+  [1,'渠道投放'],
+]);
+
+const DOC_REVIEW = mkOutline([
+  [0,'使命'],
+  [1,'给南昌助教们做榜样'],
+  [2,'帮助长沙的学生们'],
+  [3,'突破性格'],
+  [3,'拓展认知'],
+  [0,'需要精进的点'],
+  [1,'没有提前规划好回南昌的行程'],
+  [1,'没有每天结束带南昌助教总结'],
+  [1,'没有帮助他们精进成长'],
+  [1,'没有提前和他们同频离开长沙前表达感恩'],
+  [1,'对学生英文上不够严格'],
+  [0,'做的好的点'],
+  [1,'主动操心'],
+  [1,'突破自己'],
+  [1,'感恩'],
+  [1,'把自己的事交出去'],
+  [1,'找老师借力'],
+  [1,'学习老师考核学生注意的点'],
+  [1,'带南昌团队分享'],
+  [1,'分享时造势'],
+  [1,'给学生分享时讲文化'],
+  [0,'对学生'],
+  [1,'美娟'],
+  [1,'柯安'],
+]);
+
+const DOC_BOOK = mkOutline([
+  [0,'两个系统'],
+  [1,'系统一：快、自动、省力'],
+  [1,'系统二：慢、费力、需要专注'],
+  [0,'常见偏误'],
+  [1,'锚定效应'],
+  [1,'可得性启发'],
+  [1,'损失厌恶'],
+  [0,'对我的启发'],
+  [1,'重要决定要强制慢下来'],
+  [1,'给直觉留一个复核环节'],
+]);
+
+const DOC_ENGLISH = mkOutline([
+  [0,'主题池'],
+  [1,'Describe your ideal weekend'],
+  [1,'A skill you want to learn'],
+  [1,'Something you changed your mind about'],
+  [0,'主持排班'],
+  [1,'第 1 周 · 榛佑'],
+  [1,'第 2 周 · 待定'],
+]);
+
+const DOC_Q4 = mkOutline([
+  [0,'做对的'],
+  [1,'把设计系统提前到 Q3 做'],
+  [1,'周会砍到 30 分钟'],
+  [0,'做错的'],
+  [1,'同时开了三个方向'],
+  [0,'下次不做'],
+  [1,'没有验收标准就开工'],
+]);
+
+const DOC_CHECKIN = mkOutline([
+  [0,'12 天节奏'],
+  [1,'输入：每天一个来源'],
+  [1,'加工：写成自己的话'],
+  [1,'输出：发出去'],
+]);
+
+const db = {
+  ws: '榛佑的知识库',
+  nodes: {},
+  roots: [],
+  openId: 'd1',
+  view: 'doc',
+  folderId: null,
+  recent: ['d1','d2','d3','d4'],
+  mView: 'list',
+  mTab: 'docs',
+  mFolder: null,
+  mMap: false,
+  editingId: null,
+};
+
+function addNode(n){ db.nodes[n.id] = n; }
+
+addNode({ id:'f1', type:'folder', name:'工作', parent:null, tint:0 });
+addNode({ id:'f2', type:'folder', name:'学习', parent:null, tint:1 });
+addNode({ id:'f3', type:'folder', name:'生活', parent:null, tint:2 });
+
+addNode({ id:'d1', type:'doc', name:'2026 产品规划', parent:null, outline:DOC_PLAN, mtime:'3 分钟前' });
+addNode({ id:'d2', type:'doc', name:'长沙提升课复盘 11.19 ~ 11.22', parent:'f1', outline:DOC_REVIEW, mtime:'今天 18:40' });
+addNode({ id:'d3', type:'doc', name:'读书笔记 · 思考，快与慢', parent:'f2', outline:DOC_BOOK, mtime:'昨天' });
+addNode({ id:'d4', type:'doc', name:'英语角活动清单', parent:'f3', outline:DOC_ENGLISH, mtime:'2 天前' });
+addNode({ id:'d5', type:'doc', name:'Q4 复盘', parent:'f1', outline:DOC_Q4, mtime:'上周' });
+addNode({ id:'d6', type:'doc', name:'知识库 12 天打卡', parent:'f2', outline:DOC_CHECKIN, mtime:'上周' });
+
+db.roots = ['d1','f1','f2','f3'];
+
+const kidsOf = (parent) => Object.values(db.nodes).filter(n => n.parent === parent);
+const cur = () => db.nodes[db.openId];
+
+/* ==========================================================
+   2. 工具
+   ========================================================== */
+const $ = (s, r=document) => r.querySelector(s);
+const esc = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+function textWidth(str, fs){
+  let w = 0;
+  for (const ch of str){
+    if (/[\u3000-\u9fff\uff00-\uffef]/.test(ch)) w += fs;
+    else if (ch === ' ') w += fs * 0.32;
+    else w += fs * 0.56;
+  }
+  return w;
+}
+
+const I = {
+  doc:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M4 2.2h5l3 3v8.6H4z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><path d="M9 2.4v3h3" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>',
+  docSm:'<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M4 2.2h5l3 3v8.6H4z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M9 2.4v3h3" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
+  folder:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 4.4c0-.6.4-1 1-1h3l1.3 1.6H13c.6 0 1 .4 1 1v6.2c0 .6-.4 1-1 1H3c-.6 0-1-.4-1-1z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>',
+  search:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.2" stroke="currentColor" stroke-width="1.3"/><path d="M10.3 10.3L13.5 13.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+  plus:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  caret:'<svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M3 4.6L6 7.6l3-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  caretr:'<svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M4.6 3L7.6 6l-3 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  clock:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.4" stroke="currentColor" stroke-width="1.25"/><path d="M8 5.2V8l2 1.2" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg>',
+  pin:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M6 2.4h4l-.6 3.4 2 2.4H4.6l2-2.4z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M8 8.4V13" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+  lib:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="2.3" y="3" width="11.4" height="10" rx="1.4" stroke="currentColor" stroke-width="1.2"/><path d="M2.3 6.2h11.4M5.4 3v3.2" stroke="currentColor" stroke-width="1.2"/></svg>',
+  team:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><circle cx="6" cy="6" r="2.1" stroke="currentColor" stroke-width="1.2"/><path d="M2.4 12.6c.4-2.1 1.9-3.2 3.6-3.2s3.2 1.1 3.6 3.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M10.6 4.2a2 2 0 010 3.9M11.6 12.6c-.1-.9-.3-1.6-.7-2.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+  trash:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M3.4 4.6h9.2M6.4 4.4V3.2h3.2v1.2M4.6 4.6l.6 8.2h5.6l.6-8.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  map:'<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><rect x="1.8" y="6.4" width="3.4" height="3.2" rx="1" stroke="currentColor" stroke-width="1.2"/><rect x="10.8" y="1.8" width="3.4" height="3.2" rx="1" stroke="currentColor" stroke-width="1.2"/><rect x="10.8" y="11" width="3.4" height="3.2" rx="1" stroke="currentColor" stroke-width="1.2"/><path d="M5.2 8h2.4v-5h3.2M7.6 8v4.6h3.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+  more:'<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="13" cy="8" r="1.3"/></svg>',
+  back:'<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M9.6 3.6L5.2 8l4.4 4.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  down:'<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M4.4 9.4L8 13l3.6-3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  up:'<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 13V3M4.4 6.6L8 3l3.6 3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  tabIn:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 3.6v8.8M6 8h7M10 5l3 3-3 3" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  tabOut:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M14 3.6v8.8M10 8H3M6 5L3 8l3 3" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  check:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.4" stroke="currentColor" stroke-width="1.25"/><path d="M5.6 8.2l1.7 1.7 3.2-3.4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  spark:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 2.2l1.3 3.3 3.3 1.3-3.3 1.3L8 11.4 6.7 8.1 3.4 6.8l3.3-1.3z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M12.4 11.4l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z" fill="currentColor" opacity=".65"/></svg>',
+  note:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M3.4 2.6h9.2v10.8H3.4z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M5.6 5.6h4.8M5.6 8h4.8M5.6 10.4h3" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/></svg>',
+  tabDoc:'<svg width="17" height="17" viewBox="0 0 18 18" fill="none"><path d="M4.5 2.6h5.6l3.4 3.4v9H4.5z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M10 2.8v3.2h3.2" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/></svg>',
+  tabBolt:'<svg width="17" height="17" viewBox="0 0 18 18" fill="none"><path d="M10.2 1.8L4.4 10h3.6l-.6 6.2L13.6 8H10z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
+  tabMe:'<svg width="17" height="17" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="6.2" r="3" stroke="currentColor" stroke-width="1.35"/><path d="M3.4 15.4c.5-3 2.8-4.6 5.6-4.6s5.1 1.6 5.6 4.6" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>',
+};
+
+const STATUS = '<svg width="17" height="11" viewBox="0 0 17 11" fill="#111"><rect x="0" y="7.2" width="3" height="3.8" rx=".8"/><rect x="4.4" y="5.2" width="3" height="5.8" rx=".8"/><rect x="8.8" y="2.8" width="3" height="8.2" rx=".8"/><rect x="13.2" y="0" width="3" height="11" rx=".8"/></svg>'
+ + '<svg width="15" height="11" viewBox="0 0 15 11" fill="none" style="margin-left:1px"><path d="M7.5 9.9l1.9-2.3a2.9 2.9 0 00-3.8 0z" fill="#111"/><path d="M3.2 5.1a6.6 6.6 0 018.6 0" stroke="#111" stroke-width="1.5" stroke-linecap="round"/><path d="M1 2.4a10 10 0 0113 0" stroke="#111" stroke-width="1.5" stroke-linecap="round"/></svg>'
+ + '<svg width="24" height="11" viewBox="0 0 24 11" fill="none" style="margin-left:2px"><rect x=".6" y=".6" width="19.4" height="9.8" rx="2.6" stroke="#111" stroke-opacity=".38" stroke-width="1"/><rect x="2.2" y="2.2" width="14.6" height="6.6" rx="1.6" fill="#111"/><path d="M21.4 3.9v3.2c.9-.3 1.4-.9 1.4-1.6s-.5-1.3-1.4-1.6z" fill="#111" fill-opacity=".45"/></svg>';
+
+function logo(size, color){
+  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" aria-hidden="true">'
+    + '<path d="M4.4 18.4V5.9l7.6 7.3 7.6-7.3v12.5" stroke="'+color+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
+
+/* ==========================================================
+   3. 大纲操作
+   ========================================================== */
+function hasKids(ol, idx){
+  return idx + 1 < ol.length && ol[idx+1].level > ol[idx].level;
+}
+
+function visibleLines(ol){
+  const out = [];
+  for (let i = 0; i < ol.length; i++){
+    const n = ol[i];
+    out.push({ n, idx:i });
+    if (n.collapsed){
+      let j = i + 1;
+      while (j < ol.length && ol[j].level > n.level) j++;
+      i = j - 1;
+    }
+  }
+  return out;
+}
+
+function insertAfter(idx){
+  const ol = cur().outline;
+  const n = ol[idx];
+  n.collapsed = false;
+  const nn = { id:nid(), text:'', level:n.level, done:false, collapsed:false };
+  ol.splice(idx+1, 0, nn);
+  render(); focusLine(nn.id);
+}
+
+function setLevel(idx, delta){
+  const ol = cur().outline;
+  const n = ol[idx];
+  const prev = ol[idx-1];
+  let target = n.level + delta;
+  if (delta > 0) target = Math.min(target, prev ? prev.level + 1 : 0);
+  target = Math.max(target, 0);
+  if (target === n.level) return;
+  const diff = target - n.level;
+  const oldLv = n.level;
+  n.level = target;
+  let j = idx + 1;
+  while (j < ol.length && ol[j].level > oldLv){ ol[j].level += diff; j++; }
+  render(); focusLine(n.id);
+}
+
+function removeLine(idx){
+  const ol = cur().outline;
+  if (ol.length <= 1) return;
+  const prevId = ol[idx-1] ? ol[idx-1].id : ol[idx+1].id;
+  ol.splice(idx, 1);
+  render(); if (prevId) focusLine(prevId);
+}
+
+function blockEnd(ol, idx){
+  const lv = ol[idx].level;
+  let j = idx + 1;
+  while (j < ol.length && ol[j].level > lv) j++;
+  return j; // exclusive
+}
+
+function moveLine(idx, dir){
+  const ol = cur().outline;
+  const lv = ol[idx].level;
+  const end = blockEnd(ol, idx);       // 本块结束
+  const block = ol.slice(idx, end);
+
+  if (dir < 0){
+    // 找上一个同级兄弟（含其子树）
+    let p = idx - 1;
+    if (p < 0) return;
+    // 回到同级的上一块的开始
+    while (p > 0 && ol[p].level > lv) p--;
+    if (ol[p].level !== lv) return;
+    const pBlock = ol.slice(p, idx);
+    ol.splice(p, idx - p, ...block);
+    ol.splice(p + block.length, 0, ...pBlock);
+  } else {
+    if (end >= ol.length) return;
+    if (ol[end].level !== lv) return;
+    const nEnd = blockEnd(ol, end);
+    const nBlock = ol.slice(end, nEnd);
+    ol.splice(idx, nBlock.length + block.length, ...nBlock, ...block);
+  }
+  render(); focusLine(block[0].id);
+}
+
+function toggleDone(idx){
+  const n = cur().outline[idx];
+  n.done = !n.done;
+  render();
+}
+
+function toggleFold(idx){
+  const n = cur().outline[idx];
+  if (!hasKids(cur().outline, idx)) return;
+  n.collapsed = !n.collapsed;
+  render();
+}
+
+function focusLine(id, atEnd=true){
+  const el = document.querySelector('[data-nid="'+id+'"] .tx');
+  if (!el) return;
+  el.focus();
+  if (atEnd){
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    r.collapse(false);
+    const s = window.getSelection();
+    s.removeAllRanges(); s.addRange(r);
+  }
+}
+
+/* ==========================================================
+   4. 大纲渲染
+   ========================================================== */
+function renderOutline(ol, cls, ind){
+  const IND = ind || 24;
+  const lines = visibleLines(ol);
+  const stack = [];
+  let h = '';
+
+  lines.forEach(({ n, idx }) => {
+    const lv = n.level;
+    stack.length = lv;
+    stack[lv] = n;
+
+    const kids = hasKids(ol, idx);
+    const d = lv;
+
+    let guides = '';
+    for (let i = 0; i < lv; i++){
+      guides += '<i style="left:' + (i * IND + 7.5) + 'px"></i>';
+    }
+
+    h += '<div class="ln' + (kids ? ' has-kids' : '') + (n.collapsed ? ' folded' : '') + (n.done ? ' done' : '')
+      + '" data-nid="' + n.id + '" data-idx="' + idx + '" data-lv="' + d + '" style="--d:' + d + '">'
+      + '<span class="gd">' + guides + '</span>'
+      + '<span class="bul"' + (kids ? ' data-act="fold" data-i="' + idx + '"' : '') + '>'
+      +   '<i class="rg"></i><i class="dot"></i><i class="tri"></i>'
+      + '</span>'
+      + '<span class="tx" contenteditable="true" spellcheck="false">' + esc(n.text) + '</span>'
+      + '</div>';
+  });
+
+  return '<div class="ol ' + (cls||'') + '" data-list="1">' + h + '</div>';
+}
+
+/* ==========================================================
+   5. 导图
+   ========================================================== */
+function buildMapTree(ol){
+  const root = { t: cur().name, c: [] };
+  const stack = [root];
+  ol.forEach(n => {
+    while (stack.length > n.level + 1) stack.pop();
+    const node = { t: n.text || '（空）', c: [] };
+    (stack[stack.length-1].c || (stack[stack.length-1].c = [])).push(node);
+    stack.push(node);
+  });
+  return root;
+}
+
+function mindmap(tree, box, theme){
+  const NODE_H = 30, PADX = 13, GAP = 38;
+  const XS = [0, 168, 328, 470, 600];
+  const FS = [14, 12.6, 12.2, 12, 12];
+  const xOf = d => (XS[d] !== undefined ? XS[d] : d * 140);
+  const fOf = d => (FS[d] !== undefined ? FS[d] : 12);
+  let leafY = 0;
+  const all = [];
+
+  function lay(n, depth){
+    const o = { t:n.t, depth, kids:[] };
+    o.w = textWidth(n.t, fOf(depth)) + PADX*2;
+    o.x = xOf(depth);
+    if (n.c && n.c.length){
+      o.kids = n.c.map(c => lay(c, depth+1));
+      o.y = (o.kids[0].y + o.kids[o.kids.length-1].y) / 2;
+    } else {
+      o.y = leafY; leafY += GAP;
+    }
+    all.push(o);
+    return o;
+  }
+  lay(tree, 0);
+
+  let minX=1e9, maxX=-1e9, minY=1e9, maxY=-1e9;
+  all.forEach(o => {
+    minX = Math.min(minX, o.x); maxX = Math.max(maxX, o.x + o.w);
+    minY = Math.min(minY, o.y - NODE_H/2); maxY = Math.max(maxY, o.y + NODE_H/2);
+  });
+
+  const contentW = maxX - minX, contentH = maxY - minY;
+  const PAD = 26;
+  // 画布自适应内容：内容永远不会被裁，只会等比缩小
+  const vbX = minX - PAD, vbY = minY - PAD;
+  const vbW = contentW + PAD*2, vbH = contentH + PAD*2;
+
+  // 把内容居中到给定 box 的坐标原点（用于固定尺寸场景的对齐基线）
+  const ox = -minX, oy = -minY;
+
+  let paths = '', rects = '';
+  all.forEach(o => {
+    o.kids.forEach(c => {
+      const x1 = o.x + o.w + ox, y1 = o.y + oy;
+      const x2 = c.x + ox, y2 = c.y + oy;
+      const mx = x1 + (x2-x1) * 0.52;
+      paths += '<path d="M' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' C ' + mx.toFixed(1) + ' ' + y1.toFixed(1)
+        + ', ' + mx.toFixed(1) + ' ' + y2.toFixed(1) + ', ' + x2.toFixed(1) + ' ' + y2.toFixed(1)
+        + '" fill="none" stroke="' + theme.line + '" stroke-width="1.4" stroke-linecap="round"/>';
+    });
+  });
+  all.forEach(o => {
+    const x = o.x + ox;
+    const h = o.depth === 0 ? 34 : NODE_H;
+    const yy = o.y + oy - h/2;
+    let fill = theme.n2Fill, stroke = theme.n2Stroke, txt = theme.n2Text, w = 400;
+    if (o.depth === 0){ fill = theme.n0Fill; stroke = 'none'; txt = theme.n0Text; w = 600; }
+    else if (o.depth === 1){ fill = theme.n1Fill; stroke = theme.n1Stroke; txt = theme.n1Text; w = 500; }
+    rects += '<rect x="' + x.toFixed(1) + '" y="' + yy.toFixed(1) + '" width="' + o.w.toFixed(1) + '" height="' + h
+      + '" rx="' + (o.depth === 0 ? 9 : 7) + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1"/>';
+    rects += '<text x="' + (x + o.w/2).toFixed(1) + '" y="' + (yy + h/2).toFixed(1) + '" text-anchor="middle"'
+      + ' dominant-baseline="central" font-size="' + fOf(o.depth) + '" font-weight="' + w + '" fill="' + txt + '">'
+      + esc(o.t) + '</text>';
+  });
+
+  return '<svg viewBox="' + vbX.toFixed(1) + ' ' + vbY.toFixed(1) + ' ' + vbW.toFixed(1) + ' ' + vbH.toFixed(1)
+    + '" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">'
+    + paths + rects + '</svg>';
+}
+
+const MAP_THEME = {
+  line:'#D3D6E2', n0Fill:'#1B1D24', n0Text:'#fff',
+  n1Fill:'#F2F4FB', n1Stroke:'#DFE3F0', n1Text:'#1F2230',
+  n2Fill:'#FFFFFF', n2Stroke:'#E8E9EF', n2Text:'#4A4B55'
+};
+
+/* ==========================================================
+   6. PC 渲染
+   ========================================================== */
+function sidebarRows(){
+  const recents = db.recent.map(id => db.nodes[id]).filter(Boolean);
+  const folders = Object.values(db.nodes).filter(n => n.type === 'folder');
+
+  let h = '';
+
+  h += '<div class="sb-group">最近编辑</div>';
+  recents.forEach(n => {
+    h += '<div class="sb-row' + (db.openId === n.id && db.view === 'doc' ? ' on' : '') + '" data-act="open" data-id="' + n.id + '">'
+      + '<span class="ic">' + I.docSm + '</span><span class="nm">' + esc(n.name) + '</span></div>';
+  });
+
+  h += '<div class="sb-group">我的文件夹<span class="add" data-act="new-folder" title="新建文件夹">+</span></div>';
+  folders.forEach(f => {
+    const c = kidsOf(f.id);
+    const isOpen = db.view === 'folder' && db.folderId === f.id;
+    h += '<div class="sb-row' + (isOpen ? ' on' : '') + '" data-act="open-folder" data-id="' + f.id + '">'
+      + '<span class="ic">' + I.folder + '</span><span class="nm">' + esc(f.name) + '</span>'
+      + '<span class="ct">' + c.length + '</span></div>';
+  });
+
+  if (!folders.length) h += '<div class="sb-empty">还没有文件夹</div>';
+
+  return h;
+}
+
+function renderPC(){
+  const doc = cur();
+  const isMap = db.view === 'map';
+  const isFolder = db.view === 'folder';
+
+  const side = '<aside class="sb">'
+    + '<div class="sb-ws">'
+    +   '<span class="sb-logo">' + logo(17,'#1A1A1A') + '</span>'
+    +   '<span class="sb-name">' + esc(db.ws) + '</span>'
+    +   '<span class="cv">' + I.caret + '</span>'
+    + '</div>'
+    + '<div class="sb-search">' + I.search + '<span class="grow">搜索</span><kbd>Ctrl+Shift+F</kbd><span class="sb-ava">榛</span></div>'
+    + '<div class="sb-quick">'
+    +   '<div class="sb-q"><span class="ic">' + I.spark + '</span>创意共创<span class="badge">NEW</span></div>'
+    +   '<div class="sb-q"><span class="ic">' + I.note + '</span>今日速记</div>'
+    + '</div>'
+    + '<div class="sb-scroll">' + sidebarRows() + '</div>'
+    + '<div class="sb-foot">'
+    +   '<div class="sb-row"><span class="ic">' + I.pin + '</span><span class="nm">快捷访问</span></div>'
+    +   '<div class="sb-row" data-act="go-root"><span class="ic">' + I.lib + '</span><span class="nm">全部文档</span></div>'
+    +   '<div class="sb-foot-2">'
+    +     '<div class="sb-row"><span class="ic">' + I.team + '</span><span class="nm">协作</span></div>'
+    +     '<div class="sb-row"><span class="ic">' + I.trash + '</span><span class="nm">回收站</span></div>'
+    +   '</div>'
+    + '</div>'
+    + '</aside>';
+
+  let crumb = '';
+  let body = '';
+
+  if (isFolder){
+    const f = db.nodes[db.folderId];
+    crumb = '<button data-act="go-root">全部文档</button><span>/</span><b>' + esc(f ? f.name : '文件夹') + '</b>';
+    body = renderFolderView();
+  } else {
+    const parent = doc.parent ? db.nodes[doc.parent] : null;
+    crumb = '<button data-act="go-root">全部文档</button>'
+      + (parent ? '<span>/</span><button data-act="open-folder" data-id="' + parent.id + '">' + esc(parent.name) + '</button>' : '')
+      + '<span>/</span><b>' + esc(doc.name) + '</b>';
+    body = isMap ? renderMapView() : renderDocView();
+  }
+
+  const top = '<div class="tb">'
+    + '<div class="tb-crumb">' + crumb + '</div>'
+    + '<div class="tb-right">'
+    +   '<span class="tb-saved">已保存</span>'
+    +   (isFolder
+         ? ''
+         : '<button class="tb-map' + (isMap ? ' on' : '') + '" data-act="toggle-map">' + I.map + (isMap ? '大纲笔记' : '思维导图') + '</button>')
+    +   '<button class="tb-ic" data-act="new-doc" title="新建文档">' + I.plus + '</button>'
+    +   '<button class="tb-ic" title="分享">' + I.team + '</button>'
+    +   '<button class="tb-ic" title="更多">' + I.more + '</button>'
+    + '</div>'
+    + '</div>';
+
+  return '<div class="app">' + side
+    + '<section class="main">' + top + '<div class="canvas">' + body + '</div></section>'
+    + '</div>';
+}
+
+function renderDocView(){
+  const doc = cur();
+  const count = doc.outline.length;
+  return '<div class="doc" id="docScroll">'
+    + '<div class="doc-inner">'
+    +   '<h1 class="doc-title" contenteditable="true" spellcheck="false" data-title="1">' + esc(doc.name) + '</h1>'
+    +   '<div class="doc-sub"><span>' + count + ' 个主题</span><i></i><span>编辑于 ' + esc(doc.mtime) + '</span><i></i><span>自动保存</span></div>'
+    +   renderOutline(doc.outline)
+    +   '<div class="doc-add" data-act="add-line">' + I.plus + ' 新主题</div>'
+    + '</div></div>';
+}
+
+function renderFolderView(){
+  const f = db.nodes[db.folderId];
+  const items = f ? kidsOf(f.id) : [];
+  const docs = items.filter(n => n.type === 'doc');
+  const subs = items.filter(n => n.type === 'folder');
+
+  let h = '<div class="fv">'
+    + '<div class="fv-head"><span class="fv-title">' + esc(f ? f.name : '文件夹') + '</span>'
+    +   '<span class="fv-count">' + docs.length + ' 篇文档</span>'
+    +   '<span class="fv-acts">'
+    +     '<button class="fv-btn pri" data-act="new-doc-here">' + I.plus + '新建文档</button>'
+    +     '<button class="fv-btn" data-act="new-subfolder">' + I.folder + '子文件夹</button>'
+    +   '</span></div>'
+    + '<div class="fv-grid">';
+
+  subs.forEach(s => {
+    const tint = FOLDER_TINT[s.tint % FOLDER_TINT.length];
+    h += '<div class="fv-card fold" data-act="open-folder" data-id="' + s.id + '">'
+      + '<div class="fi" style="background:' + tint + '"></div>'
+      + '<div class="t">' + esc(s.name) + '</div></div>';
+  });
+
+  docs.forEach((d, i) => {
+    const tint = FOLDER_TINT[(i+2) % FOLDER_TINT.length];
+    h += '<div class="fv-card doc" data-act="open" data-id="' + d.id + '">'
+      + '<div class="bar" style="--bar:' + tint + '"></div>'
+      + '<div class="t">' + esc(d.name) + '</div>'
+      + '<div class="m"><span>' + d.outline.length + ' 主题</span><i></i><span>' + esc(d.mtime) + '</span></div>'
+      + '</div>';
+  });
+
+  if (!docs.length && !subs.length) h += '<div class="fv-empty">这个文件夹还是空的，新建一篇文档吧。</div>';
+
+  h += '</div></div>';
+  return h;
+}
+
+function renderMapView(){
+  const tree = buildMapTree(cur().outline);
+  return '<div class="mv">'
+    + mindmap(tree, { w: 862, h: 604 }, MAP_THEME)
+    + '<div class="mv-zoom"><b>−</b><span style="padding:0 5px">100%</span><b>+</b></div>'
+    + '</div>';
+}
+
+/* ==========================================================
+   7. 移动端渲染
+   ========================================================== */
+function renderM(){
+  if (db.mView === 'doc') return renderMDoc();
+  if (db.mView === 'folder') return renderMFolder();
+
+  const docs = Object.values(db.nodes).filter(n => n.type === 'doc').slice(0, 5);
+  const folders = Object.values(db.nodes).filter(n => n.type === 'folder');
+
+  let list = '';
+  list += '<div class="m-sec">文件夹<span class="add" data-act="new-folder">+</span></div>';
+  folders.forEach(f => {
+    list += '<div class="m-row" data-act="m-folder" data-id="' + f.id + '">'
+      + '<span class="m-ic fold">' + I.folder + '</span>'
+      + '<span class="m-t"><b>' + esc(f.name) + '</b><em>' + kidsOf(f.id).length + ' 篇</em></span>'
+      + '</div>';
+  });
+  list += '<div class="m-sec">最近</div>';
+  docs.forEach(d => {
+    list += '<div class="m-row" data-act="m-open" data-id="' + d.id + '">'
+      + '<span class="m-ic">' + I.docSm + '</span>'
+      + '<span class="m-t"><b>' + esc(d.name) + '</b><em>' + esc(d.mtime) + ' · ' + d.outline.length + ' 个主题</em></span>'
+      + '</div>';
+  });
+
+  return '<div class="m">'
+    + '<div class="m-head"><h1>文档</h1><div class="m-acts">' + I.search + I.more + '</div></div>'
+    + '<div class="m-tip"><i></i>共 ' + Object.values(db.nodes).filter(n=>n.type==='doc').length + ' 篇 · 刚刚同步</div>'
+    + '<div class="m-scroll">' + list + '</div>'
+    + '<div class="m-fab" data-act="new-doc">' + I.plus + '</div>'
+    + '<nav class="m-tab">'
+    +   '<div class="' + (db.mTab==='docs'?'on':'') + '" data-act="m-tab" data-t="docs">' + I.tabDoc + '<span>文档</span></div>'
+    +   '<div class="' + (db.mTab==='flow'?'on':'') + '" data-act="m-tab" data-t="flow">' + I.tabBolt + '<span>捷径</span></div>'
+    +   '<div class="' + (db.mTab==='me'?'on':'') + '" data-act="m-tab" data-t="me">' + I.tabMe + '<span>个人</span></div>'
+    + '</nav>'
+    + '</div>';
+}
+
+function renderMFolder(){
+  const f = db.nodes[db.mFolder];
+  const items = f ? kidsOf(f.id) : [];
+  const docs = items.filter(n => n.type === 'doc');
+  const subs = items.filter(n => n.type === 'folder');
+
+  let h = '<div class="mv2-head">'
+    + '<button class="bk" data-act="m-back">' + I.back + '</button>'
+    + '<span class="grow" style="font-size:12.5px;font-weight:600;color:#22232A;text-align:center">' + esc(f ? f.name : '文件夹') + '</span>'
+    + '<button class="act" data-act="new-doc-here">' + I.plus + '</button>'
+    + '</div><div class="m-scroll">';
+
+  if (subs.length){
+    h += '<div class="m-sec">子文件夹</div>';
+    subs.forEach(s => {
+      h += '<div class="m-row" data-act="m-folder" data-id="' + s.id + '">'
+        + '<span class="m-ic fold">' + I.folder + '</span>'
+        + '<span class="m-t"><b>' + esc(s.name) + '</b><em>' + kidsOf(s.id).length + ' 篇</em></span></div>';
+    });
+  }
+
+  if (docs.length){
+    h += '<div class="m-sec">文档</div>';
+    docs.forEach(d => {
+      h += '<div class="m-row" data-act="m-open" data-id="' + d.id + '">'
+        + '<span class="m-ic">' + I.docSm + '</span>'
+        + '<span class="m-t"><b>' + esc(d.name) + '</b><em>' + esc(d.mtime) + ' · ' + d.outline.length + ' 个主题</em></span></div>';
+    });
+  }
+
+  if (!docs.length && !subs.length){
+    h += '<div style="padding:26px 16px;font-size:12.5px;color:#B4B5BC">这个文件夹还是空的，点右上角 + 新建一篇。</div>';
+  }
+
+  h += '</div>';
+  return '<div class="m" style="position:relative">' + h + '</div>';
+}
+
+function renderMDoc(){
+  const doc = cur();
+  const isMap = db.mMap;
+
+  const head = '<div class="mv2-head">'
+    + '<button class="bk" data-act="m-back">' + I.back + '</button>'
+    + '<span class="grow"></span>'
+    + '<button class="act' + (isMap ? ' on' : '') + '" data-act="m-map">' + I.map + (isMap ? '大纲' : '导图') + '</button>'
+    + '<button class="act">' + I.more + '</button>'
+    + '</div>';
+
+  if (isMap){
+    return '<div class="mv2">' + head
+      + '<div class="mv" style="flex:1 1 auto;min-height:0">'
+      +   mindmap(buildMapTree(doc.outline), { w: 258, h: 428 }, MAP_THEME)
+      + '</div>'
+      + '<div class="mv2-mapbar">'
+      +   '<b data-act="m-map-style">风格</b>'
+      +   '<b data-act="m-map-layout">结构</b>'
+      +   '<b class="pri" data-act="m-map-add">' + I.plus + '节点</b>'
+      + '</div>'
+      + '</div>';
+  }
+
+  return '<div class="mv2">' + head
+    + '<div class="mv2-body">'
+    +   '<div class="mv2-title" contenteditable="true" spellcheck="false" data-title="1">' + esc(doc.name) + '</div>'
+    +   renderOutline(doc.outline, 'm-ol', 18)
+    + '</div>'
+    + '<div class="mv2-bar">'
+    +   '<b data-act="m-indent">' + I.tabIn + '子级</b>'
+    +   '<b data-act="m-outdent">' + I.tabOut + '升级</b>'
+    +   '<b data-act="m-uplevel">' + I.up + '</b>'
+    +   '<b data-act="m-downlevel">' + I.down + '</b>'
+    +   '<b class="hi" data-act="m-done">' + I.check + '完成</b>'
+    +   '<b class="ic" data-act="m-del">' + I.trash + '</b>'
+    + '</div>'
+    + '</div>';
+}
+
+/* ==========================================================
+   8. 壳
+   ========================================================== */
+function winShell(inner){
+  return '<div class="win">'
+    + '<div class="win-bar"><div class="lights"><i></i><i></i><i></i></div>'
+    + '<div class="win-title">幕布</div></div>'
+    + '<div class="win-body">' + inner + '</div></div>';
+}
+
+function phoneShell(inner){
+  return '<div class="phone"><div class="ph-screen">'
+    + '<div class="ph-status"><span class="ph-time">20:16</span><span class="ph-sig">' + STATUS + '</span></div>'
+    + '<div class="island"></div>'
+    + '<div class="ph-content">' + inner + '</div>'
+    + '<div class="ph-home"></div>'
+    + '</div></div>';
+}
+
+/* ==========================================================
+   9. 渲染主入口
+   ========================================================== */
+const stage = $('#stage');
+const holder = $('#holder');
+let devMode = 'all';
+
+function render(){
+  stage.className = 'stage' + (devMode === 'm' ? ' solo' : '') + (devMode === 'pc' ? ' only-pc' : '');
+  stage.innerHTML = winShell(renderPC()) + phoneShell(renderM());
+  fit();
+}
+
+function fit(){
+  const wrap = document.querySelector('.stage-wrap');
+  const cs = getComputedStyle(wrap);
+  const padX = (parseFloat(cs.paddingLeft)||0) + (parseFloat(cs.paddingRight)||0);
+  const padY = (parseFloat(cs.paddingTop)||0) + (parseFloat(cs.paddingBottom)||0);
+  const availW = wrap.clientWidth - padX - 8;
+  const availH = wrap.clientHeight - padY - 8;
+
+  let designW = 1468;
+  const designH = 680;
+  if (devMode === 'm') designW = 320;
+  if (devMode === 'pc') designW = 1100;
+
+  if (devMode === 'all'){
+    if (availW < 880){ stage.classList.add('solo'); designW = 320; }
+    else stage.classList.remove('solo');
+  }
+
+  const s = Math.max(Math.min(availW / designW, availH / designH, 1.55), 0.34);
+  stage.style.setProperty('--s', s.toFixed(3));
+  holder.style.width = (designW * s).toFixed(1) + 'px';
+  holder.style.height = (designH * s).toFixed(1) + 'px';
+}
+
+/* ==========================================================
+   10. 弹层（新建 / 重命名）
+   ========================================================== */
+let dlgMode = null;
+function openDialog(mode, title, placeholder, value){
+  dlgMode = mode;
+  $('#dlgT').textContent = title;
+  const i = $('#dlgI');
+  i.placeholder = placeholder || '名称';
+  i.value = value || '';
+  $('#dlgOk').textContent = mode === 'rename' ? '保存' : '创建';
+  $('#mask').classList.add('on');
+  setTimeout(() => { i.focus(); i.select(); }, 30);
+}
+function closeDialog(){
+  $('#mask').classList.remove('on');
+  dlgMode = null;
+}
+
+/* ==========================================================
+   11. 事件
+   ========================================================== */
+/* 行内编辑：输入即写回模型，不重渲染（避免光标丢失） */
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.dataset.title){
+    const d = cur();
+    d.name = t.textContent.trim() || '无标题';
+    // 侧边栏与面包屑同步（轻量）
+    const nm = document.querySelector('.sb-row.on .nm');
+    if (nm) nm.textContent = d.name;
+    const cr = document.querySelector('.tb-crumb b');
+    if (cr) cr.textContent = d.name;
+    return;
+  }
+  if (t.classList.contains('tx')){
+    const line = t.closest('.ln');
+    const idx = +line.dataset.idx;
+    cur().outline[idx].text = t.textContent;
+  }
+});
+
+/* 键盘：Enter / Tab / Shift+Tab / Backspace */
+document.addEventListener('keydown', (e) => {
+  const t = e.target;
+  if (!t.classList || !t.classList.contains('tx')) return;
+  const line = t.closest('.ln');
+  if (!line) return;
+  const idx = +line.dataset.idx;
+
+  if (e.key === 'Enter' && !e.shiftKey){
+    e.preventDefault();
+    insertAfter(idx);
+    return;
+  }
+  if (e.key === 'Tab'){
+    e.preventDefault();
+    setLevel(idx, e.shiftKey ? -1 : 1);
+    return;
+  }
+  if (e.key === 'Backspace' && t.textContent === ''){
+    e.preventDefault();
+    removeLine(idx);
+    return;
+  }
+  if (e.key === 'ArrowUp' && !e.shiftKey){
+    const prev = line.previousElementSibling;
+    if (prev){ e.preventDefault(); focusLine(prev.dataset.nid); }
+    return;
+  }
+  if (e.key === 'ArrowDown' && !e.shiftKey){
+    const next = line.nextElementSibling;
+    if (next){ e.preventDefault(); focusLine(next.dataset.nid, false); }
+    return;
+  }
+});
+
+/* 点击 */
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+
+  // 设备切换
+  const dev = e.target.closest('[data-dev]');
+  if (dev){
+    devMode = dev.dataset.dev;
+    document.querySelectorAll('#devSeg b').forEach(x => x.classList.toggle('on', x === dev));
+    render();
+    return;
+  }
+  if (!el) return;
+
+  const act = el.dataset.act;
+  const id = el.dataset.id;
+
+  if (act === 'open'){ openDoc(id); return; }
+  if (act === 'open-folder'){ openFolder(id); return; }
+  if (act === 'go-root'){ db.view = 'doc'; db.openId = db.recent[0] || db.openId; render(); return; }
+  if (act === 'toggle-map'){ db.view = db.view === 'map' ? 'doc' : 'map'; render(); return; }
+  if (act === 'new-doc'){ openDialog('new-doc', '新建文档', '文档标题'); return; }
+  if (act === 'new-doc-here'){ openDialog('new-doc-here', '新建文档', '文档标题'); return; }
+  if (act === 'new-folder'){ openDialog('new-folder', '新建文件夹', '文件夹名称'); return; }
+  if (act === 'new-subfolder'){ openDialog('new-subfolder', '新建子文件夹', '文件夹名称'); return; }
+
+  if (act === 'add-line'){
+    const ol = cur().outline;
+    const last = ol[ol.length - 1];
+    const nn = { id:nid(), text:'', level: last ? Math.min(last.level, 1) : 0, done:false, collapsed:false };
+    ol.push(nn);
+    render(); focusLine(nn.id);
+    return;
+  }
+
+  if (act === 'fold'){ toggleFold(+el.dataset.i); return; }
+
+  // 弹层
+  if (act === 'dlg-cancel'){ closeDialog(); return; }
+  if (act === 'dlg-ok'){ confirmDialog(); return; }
+
+  // 移动端
+  if (act === 'm-open'){ openDoc(id); db.mView = 'doc'; db.mMap = false; render(); return; }
+  if (act === 'm-folder'){ db.mFolder = id; db.folderId = id; db.mView = 'folder'; render(); return; }
+  if (act === 'm-back'){ db.mView = 'list'; db.mMap = false; render(); return; }
+  if (act === 'm-tab'){ db.mTab = el.dataset.t; render(); return; }
+  if (act === 'm-map'){ db.mMap = !db.mMap; render(); return; }
+
+  const sel = activeLineIdx();
+  if (act === 'm-indent'){ if (sel !== null) setLevel(sel, 1); return; }
+  if (act === 'm-outdent'){ if (sel !== null) setLevel(sel, -1); return; }
+  if (act === 'm-uplevel'){ if (sel !== null) moveLine(sel, -1); return; }
+  if (act === 'm-downlevel'){ if (sel !== null) moveLine(sel, 1); return; }
+  if (act === 'm-done'){ if (sel !== null) toggleDone(sel); return; }
+  if (act === 'm-del'){ if (sel !== null) removeLine(sel); return; }
+});
+
+function activeLineIdx(){
+  const ae = document.activeElement;
+  const ln = ae && ae.closest ? ae.closest('.ln') : null;
+  if (ln) return +ln.dataset.idx;
+  if (lastLineIdx !== null) return lastLineIdx;
+  const first = document.querySelector('.ph-content .ln');
+  return first ? +first.dataset.idx : null;
+}
+
+let lastLineIdx = null;
+document.addEventListener('focusin', (e) => {
+  const t = e.target;
+  if (t.classList && t.classList.contains('tx')){
+    const ln = t.closest('.ln');
+    if (ln) lastLineIdx = +ln.dataset.idx;
+  }
+});
+
+/* 弹层确认 */
+function confirmDialog(){
+  const v = $('#dlgI').value.trim();
+  if (!v) { $('#dlgI').focus(); return; }
+
+  if (dlgMode === 'new-folder' || dlgMode === 'new-subfolder'){
+    const f = { id:nid(), type:'folder', name:v, parent: dlgMode === 'new-subfolder' ? db.folderId : null, tint: Object.keys(db.nodes).length % 6 };
+    addNode(f); db.roots.push(f.id);
+  } else if (dlgMode === 'new-doc' || dlgMode === 'new-doc-here'){
+    const parent = dlgMode === 'new-doc-here' ? db.folderId : null;
+    const d = { id:nid(), type:'doc', name:v, parent, outline: mkOutline([[0,'第一个主题']]), mtime:'刚刚' };
+    addNode(d);
+    db.recent.unshift(d.id);
+    db.openId = d.id;
+    db.view = 'doc';
+  }
+  closeDialog();
+  render();
+}
+
+$('#mask').addEventListener('click', (e) => {
+  if (e.target.id === 'mask') closeDialog();
+});
+$('#dlgI').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter'){ e.preventDefault(); confirmDialog(); }
+  if (e.key === 'Escape'){ closeDialog(); }
+});
+
+/* 打开文档 / 文件夹 */
+function openDoc(id){
+  const d = db.nodes[id];
+  if (!d) return;
+  db.openId = id;
+  db.view = 'doc';
+  db.mMap = false;
+  db.recent = [id, ...db.recent.filter(x => x !== id)].slice(0, 6);
+  render();
+}
+function openFolder(id){
+  db.folderId = id;
+  db.view = 'folder';
+  render();
+}
+
+/* ==========================================================
+   12. 启动
+   ========================================================== */
+render();
+window.addEventListener('resize', fit);
+
+/* URL 直链：?dev=pc|m 单看一端；?doc=d2 直接打开某篇 */
+(function boot(){
+  const q = new URLSearchParams(location.search);
+  const dv = q.get('dev');
+  if (dv === 'pc' || dv === 'm'){
+    devMode = dv;
+    document.querySelectorAll('#devSeg b').forEach(x => x.classList.toggle('on', x.dataset.dev === dv));
+  }
+  const wantDoc = q.get('doc');
+  if (wantDoc && db.nodes[wantDoc]) { db.openId = wantDoc; db.view = 'doc'; }
+  if (q.get('view') === 'map') db.view = 'map';
+  if (q.get('folder') && db.nodes[q.get('folder')]){ db.folderId = q.get('folder'); db.view = 'folder'; }
+  if (q.get('m') === 'doc') db.mView = 'doc';
+  render();
+})();
+</script>
+</body>
+</html>
