@@ -319,10 +319,10 @@ input{font:inherit;}
   display:grid;place-items:center;cursor:pointer;
 }
 .dot{
-  width:4px;height:4px;border-radius:50%;background:#D2D3DB;display:block;
+  width:4px;height:4px;border-radius:50%;background:#ADAEB7;display:block;
   transition:background .12s,opacity .12s;
 }
-.ln[data-lv="0"] .dot{width:5px;height:5px;background:#BEBFC9;}
+.ln[data-lv="0"] .dot{width:5px;height:5px;background:#9C9DA6;}
 .ln.done .dot{background:#E0E1E7;}
 
 /* 行选中高亮 */
@@ -333,15 +333,35 @@ input{font:inherit;}
 }
 .ln > *{position:relative;z-index:1;}
 
-/* 左侧拖拽手柄：hover 或选中时出现 */
+/* 行内元素层级 */
+.ln > .bul,.ln > .ln-body{position:relative;z-index:1;}
+.ln > .gd{z-index:0;}
+
+/* 左侧三点手柄：hover 或选中时出现 */
 .handle{
-  position:absolute;left:calc(var(--d) * var(--ind) - 13px);top:50%;
-  transform:translateY(-50%);width:15px;height:18px;
-  display:grid;place-items:center;color:#B6B7C0;
-  opacity:0;cursor:grab;z-index:2;transition:opacity .1s ease;
+  position:absolute;left:calc(var(--d) * var(--ind) - 66px);top:50%;
+  transform:translateY(-50%);width:16px;height:18px;
+  display:grid;place-items:center;color:#BFC0C9;
+  opacity:0;cursor:grab;z-index:3;transition:opacity .1s ease;
 }
 .ln:hover .handle,.ln.sel .handle{opacity:1;}
-.handle:hover{color:#6E7079;}
+.handle:hover{color:#75767E;}
+
+/* 折叠三角：展开且有子节点时，hover 出现 */
+.caret{
+  position:absolute;left:calc(var(--d) * var(--ind) - 31px);top:50%;
+  transform:translateY(-50%);width:14px;height:18px;
+  display:grid;place-items:center;cursor:pointer;
+  opacity:0;z-index:3;transition:opacity .1s ease;
+}
+.caret i{
+  width:0;height:0;
+  border-top:5.5px solid #C4C5CD;
+  border-left:4px solid transparent;border-right:4px solid transparent;
+  transition:transform .14s ease;
+}
+.ln.has-kids:hover .caret{opacity:1;}
+.ln.folded .caret i{transform:rotate(-90deg);}
 
 /* 主题操作菜单 */
 .lm{
@@ -387,26 +407,12 @@ input{font:inherit;}
   height:26px;display:grid;place-items:center;border-radius:4px;cursor:pointer;font-size:15px;
 }
 .lm-emoji span:hover{background:#F2F2F6;}
-/* 淡色圆环：表示这一行可以折叠 */
+/* 折叠态：圆点外套一圈实心浅灰底（表示这里藏着内容） */
 .bul .rg{
-  position:absolute;width:11px;height:11px;border-radius:50%;
-  border:1px solid #D2D4DC;opacity:0;transition:opacity .12s;
+  position:absolute;width:17px;height:17px;border-radius:50%;
+  background:#F0F0F4;opacity:0;transition:opacity .12s;
 }
-.ln.has-kids .bul .rg{opacity:1;}
-/* 三角：hover 或已折叠时替代圆点 */
-.bul .tri{
-  position:absolute;width:0;height:0;opacity:0;
-  border-left:4.5px solid #9A9BA3;
-  border-top:3.4px solid transparent;border-bottom:3.4px solid transparent;
-  transition:opacity .12s,transform .14s;
-}
-.ln.has-kids .bul:hover .dot,
-.ln.has-kids.folded .dot{opacity:0;}
-.ln.has-kids .bul:hover .rg,
-.ln.has-kids.folded .rg{opacity:0;}
-.ln.has-kids .bul:hover .tri,
-.ln.has-kids.folded .tri{opacity:1;}
-.ln.folded .bul .tri{transform:rotate(90deg);}
+.ln.folded .bul .rg{opacity:1;}
 
 .ln-body{flex:1 1 auto;min-width:0;}
 .tx-wrap{display:flex;align-items:flex-start;gap:5px;}
@@ -1091,10 +1097,8 @@ function focusLine(id, atEnd=true){
 /* ==========================================================
    4. 大纲渲染
    ========================================================== */
-const HANDLE_ICON = '<svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor">'
-  + '<circle cx="3" cy="2.6" r="1.25"/><circle cx="7.4" cy="2.6" r="1.25"/>'
-  + '<circle cx="3" cy="7" r="1.25"/><circle cx="7.4" cy="7" r="1.25"/>'
-  + '<circle cx="3" cy="11.4" r="1.25"/><circle cx="7.4" cy="11.4" r="1.25"/></svg>';
+const HANDLE_ICON = '<svg width="16" height="6" viewBox="0 0 16 6" fill="currentColor">'
+  + '<circle cx="2" cy="3" r="1.45"/><circle cx="8" cy="3" r="1.45"/><circle cx="14" cy="3" r="1.45"/></svg>';
 
 function renderOutline(ol, cls, ind, opt){
   opt = opt || {};
@@ -1125,8 +1129,9 @@ function renderOutline(ol, cls, ind, opt){
       + '" data-nid="' + n.id + '" data-idx="' + idx + '" data-lv="' + styleLv + '" style="--d:' + d + '">'
       + '<span class="gd">' + guides + '</span>'
       + '<span class="handle" data-act="linemenu" data-i="' + idx + '">' + HANDLE_ICON + '</span>'
+      + (kids ? '<span class="caret" data-act="fold" data-i="' + idx + '"><i></i></span>' : '')
       + '<span class="bul" data-act="' + (kids ? 'fold' : (n.todo ? 'toggletodo' : 'none')) + '" data-i="' + idx + '">'
-      +   '<i class="rg"></i><i class="dot"></i><i class="tri"></i><i class="chk"></i>'
+      +   '<i class="rg"></i><i class="dot"></i><i class="chk"></i>'
       + '</span>'
       + '<div class="ln-body">'
       +   '<div class="tx-wrap">'
