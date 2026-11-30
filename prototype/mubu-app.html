@@ -247,9 +247,10 @@ input{font:inherit;}
 }
 .tb-crumb button{color:#A2A3AA;font-size:11.5px;padding:2px 0;}
 .tb-crumb button:hover{color:#3B6BE8;}
-.tb-crumb b{color:#3A3B40;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tb-crumb b{color:#3A3B40;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:320px;}
 .tb-right{display:flex;align-items:center;gap:6px;flex:0 0 auto;position:relative;}
 .tb-right .menu{top:34px;right:0;}
+.tb-col{margin-right:-2px;color:#9A9BA3;}
 .tb-saved{font-size:11px;color:#B4B5BC;margin-right:2px;}
 .tb-map{
   height:26px;padding:0 10px;border-radius:5px;
@@ -278,6 +279,8 @@ input{font:inherit;}
 .doc::-webkit-scrollbar-thumb{background:#E4E5EA;border-radius:4px;border:2px solid #fff;}
 .doc::-webkit-scrollbar-track{background:transparent;}
 .doc-inner{max-width:660px;}
+.doc.wide{padding-left:48px;padding-right:48px;}
+.doc.wide .doc-inner{margin:0 auto;}
 .doc-title{
   font-size:28px;font-weight:700;line-height:1.34;letter-spacing:-.014em;
   color:#141518;outline:none;padding:2px 0;
@@ -321,6 +324,69 @@ input{font:inherit;}
 }
 .ln[data-lv="0"] .dot{width:5px;height:5px;background:#BEBFC9;}
 .ln.done .dot{background:#E0E1E7;}
+
+/* 行选中高亮 */
+.ln.sel::before{
+  content:"";position:absolute;z-index:0;
+  left:calc(var(--d) * var(--ind) - 5px);right:-8px;top:0;bottom:0;
+  background:#EAEAF8;border-radius:4px;
+}
+.ln > *{position:relative;z-index:1;}
+
+/* 左侧拖拽手柄：hover 或选中时出现 */
+.handle{
+  position:absolute;left:calc(var(--d) * var(--ind) - 13px);top:50%;
+  transform:translateY(-50%);width:15px;height:18px;
+  display:grid;place-items:center;color:#B6B7C0;
+  opacity:0;cursor:grab;z-index:2;transition:opacity .1s ease;
+}
+.ln:hover .handle,.ln.sel .handle{opacity:1;}
+.handle:hover{color:#6E7079;}
+
+/* 主题操作菜单 */
+.lm{
+  position:absolute;z-index:200;width:170px;
+  background:#fff;border-radius:9px;padding:6px;
+  box-shadow:0 12px 30px -10px rgba(18,20,28,.3),0 2px 6px rgba(18,20,28,.08),0 0 0 .5px rgba(0,0,0,.06);
+  font-size:12px;color:#2E2F35;
+}
+.lm-row{display:flex;gap:1px;margin-bottom:1px;}
+.lm-row b{
+  flex:1 1 0;height:26px;border-radius:4px;
+  display:flex;align-items:center;justify-content:center;gap:0;
+  font-size:11.5px;font-weight:600;color:#4A4B52;line-height:1;
+  cursor:pointer;
+}
+.lm-row b:hover{background:#F2F2F6;}
+.lm-row b i{font-style:normal;font-size:9px;transform:translateY(2px);}
+.lm-sep{height:1px;background:#EFEFF3;margin:5px 3px;}
+.lm-item{
+  display:flex;align-items:center;gap:7px;
+  height:26px;padding:0 6px;border-radius:4px;cursor:pointer;
+  color:#3A3B41;
+}
+.lm-item:hover{background:#F2F2F6;}
+.lm-item .ar{margin-left:auto;color:#C2C3CB;font-size:11px;}
+.lm-item.danger{color:#D64545;}
+.lm-item.danger:hover{background:#FDF2F2;}
+.lm-item .ic2{color:#8E8F97;display:flex;flex:0 0 auto;}
+.lm-foot{
+  margin-top:6px;padding:6px 6px 2px;border-top:1px solid #F1F1F4;
+  font-size:10px;color:#B4B5BC;line-height:1.7;
+}
+.lm-swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:4px 4px 2px;}
+.lm-sw{
+  width:100%;aspect-ratio:1;border-radius:5px;cursor:pointer;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.06);
+}
+.lm-sw:hover{transform:scale(1.12);}
+.lm-back{display:flex;align-items:center;gap:5px;height:22px;padding:0 6px;font-size:10.5px;color:#9C9DA5;cursor:pointer;}
+.lm-back:hover{color:#3A3B41;}
+.lm-emoji{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;padding:2px;}
+.lm-emoji span{
+  height:26px;display:grid;place-items:center;border-radius:4px;cursor:pointer;font-size:15px;
+}
+.lm-emoji span:hover{background:#F2F2F6;}
 /* 淡色圆环：表示这一行可以折叠 */
 .bul .rg{
   position:absolute;width:11px;height:11px;border-radius:50%;
@@ -342,14 +408,39 @@ input{font:inherit;}
 .ln.has-kids.folded .tri{opacity:1;}
 .ln.folded .bul .tri{transform:rotate(90deg);}
 
+.ln-body{flex:1 1 auto;min-width:0;}
+.tx-wrap{display:flex;align-items:flex-start;gap:5px;}
 .tx{
   flex:1 1 auto;min-width:0;
   font-size:13.5px;line-height:var(--lh);color:#2E2F35;
   padding:0 4px 0 2px;outline:none;white-space:pre-wrap;word-break:break-word;
+  border-radius:3px;
+}
+.ln-icon{flex:0 0 auto;font-size:13px;line-height:var(--lh);}
+.tx-desc{
+  font-size:11.5px;color:#B4B5BC;line-height:1.55;
+  padding:0 4px 2px 2px;margin-top:-3px;
 }
 .ln[data-lv="0"] .tx{font-size:16px;font-weight:600;color:#141518;line-height:34px;}
 .ln[data-lv="0"] .bul{height:34px;}
 .ln.done .tx{color:#AAABB2;text-decoration:line-through;text-decoration-thickness:1px;}
+.tx.f-bold{font-weight:700;}
+.tx.f-italic{font-style:italic;}
+.tx.f-underline{text-decoration:underline;}
+.tx.f-strike{text-decoration:line-through;}
+
+/* 待办复选框 */
+.chk{
+  display:none;width:11.5px;height:11.5px;border-radius:3px;
+  box-shadow:inset 0 0 0 1.4px #C8C9D2;background:#fff;
+}
+.ln.todo .chk{display:block;}
+.ln.todo .dot{display:none;}
+.ln.todo.done .chk{box-shadow:none;background:#3B6BE8;position:relative;}
+.ln.todo.done .chk::after{
+  content:"";position:absolute;left:3.2px;top:1.4px;width:3px;height:6px;
+  border:solid #fff;border-width:0 1.5px 1.5px 0;transform:rotate(42deg);
+}
 
 .doc-add{
   display:flex;align-items:center;gap:6px;
@@ -787,6 +878,11 @@ const db = {
   folderId: null,
   expanded: new Set(['f1','f2','f4']),
   menu: false,
+  selLine: null,
+  lineMenu: null,
+  focusId: null,
+  descEdit: null,
+  sideOpen: true,
   recent: ['d7','d1','d2','d8','d3','d4'],
   mView: 'list',
   mTab: 'docs',
@@ -842,6 +938,7 @@ const I = {
   levels:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2.4 3.6h7.2M4.4 8h8M6.4 12.4h7.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
   unfold:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M4.8 6.2L8 3l3.2 3.2M4.8 9.8L8 13l3.2-3.2" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   cloud:'<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M4.4 11.6a3 3 0 01.2-6 4.1 4.1 0 017.6 1.1 2.6 2.6 0 01-.7 4.9" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.2 9.4l1.8-1.8 1.8 1.8" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  panel:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="10" rx="1.6" stroke="currentColor" stroke-width="1.25"/><path d="M6.4 3v10" stroke="currentColor" stroke-width="1.25"/></svg>',
   doc:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M4 2.2h5l3 3v8.6H4z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><path d="M9 2.4v3h3" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>',
   docSm:'<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M4 2.2h5l3 3v8.6H4z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M9 2.4v3h3" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
   folder:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 4.4c0-.6.4-1 1-1h3l1.3 1.6H13c.6 0 1 .4 1 1v6.2c0 .6-.4 1-1 1H3c-.6 0-1-.4-1-1z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>',
@@ -994,32 +1091,52 @@ function focusLine(id, atEnd=true){
 /* ==========================================================
    4. 大纲渲染
    ========================================================== */
-function renderOutline(ol, cls, ind){
+const HANDLE_ICON = '<svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor">'
+  + '<circle cx="3" cy="2.6" r="1.25"/><circle cx="7.4" cy="2.6" r="1.25"/>'
+  + '<circle cx="3" cy="7" r="1.25"/><circle cx="7.4" cy="7" r="1.25"/>'
+  + '<circle cx="3" cy="11.4" r="1.25"/><circle cx="7.4" cy="11.4" r="1.25"/></svg>';
+
+function renderOutline(ol, cls, ind, opt){
+  opt = opt || {};
   const IND = ind || 24;
-  const lines = visibleLines(ol);
-  const stack = [];
+  const base = opt.baseLv || 0;
+  const range = opt.range || null;
+  let lines = visibleLines(ol);
+  if (range) lines = lines.filter(x => x.idx >= range[0] && x.idx < range[1]);
   let h = '';
 
   lines.forEach(({ n, idx }) => {
-    const lv = n.level;
-    stack.length = lv;
-    stack[lv] = n;
-
+    const d = n.level - base;          // 缩进层级（聚焦后归一化）
+    const styleLv = n.level;            // 视觉层级（保持原始大小）
     const kids = hasKids(ol, idx);
-    const d = lv;
+    const isSel = db.selLine === n.id;
 
     let guides = '';
-    for (let i = 0; i < lv; i++){
+    for (let i = 0; i < d; i++){
       guides += '<i style="left:' + (i * IND + 7.5) + 'px"></i>';
     }
 
-    h += '<div class="ln' + (kids ? ' has-kids' : '') + (n.collapsed ? ' folded' : '') + (n.done ? ' done' : '')
-      + '" data-nid="' + n.id + '" data-idx="' + idx + '" data-lv="' + d + '" style="--d:' + d + '">'
+    const txStyle = (n.color ? 'color:' + n.color + ';' : '')
+      + (n.mark ? 'background:' + n.mark + ';' : '');
+    const fmt = n.fmt ? Object.keys(n.fmt).filter(k => n.fmt[k]).map(k => 'f-' + k).join(' ') : '';
+
+    h += '<div class="ln' + (kids ? ' has-kids' : '') + (n.collapsed ? ' folded' : '')
+      + (n.done ? ' done' : '') + (n.todo ? ' todo' : '') + (isSel ? ' sel' : '')
+      + '" data-nid="' + n.id + '" data-idx="' + idx + '" data-lv="' + styleLv + '" style="--d:' + d + '">'
       + '<span class="gd">' + guides + '</span>'
-      + '<span class="bul"' + (kids ? ' data-act="fold" data-i="' + idx + '"' : '') + '>'
-      +   '<i class="rg"></i><i class="dot"></i><i class="tri"></i>'
+      + '<span class="handle" data-act="linemenu" data-i="' + idx + '">' + HANDLE_ICON + '</span>'
+      + '<span class="bul" data-act="' + (kids ? 'fold' : (n.todo ? 'toggletodo' : 'none')) + '" data-i="' + idx + '">'
+      +   '<i class="rg"></i><i class="dot"></i><i class="tri"></i><i class="chk"></i>'
       + '</span>'
-      + '<span class="tx" contenteditable="true" spellcheck="false">' + esc(n.text) + '</span>'
+      + '<div class="ln-body">'
+      +   '<div class="tx-wrap">'
+      +     (n.icon ? '<span class="ln-icon">' + n.icon + '</span>' : '')
+      +     '<span class="tx ' + fmt + '" contenteditable="true" spellcheck="false" style="' + txStyle + '">' + esc(n.text) + '</span>'
+      +   '</div>'
+      +   ((n.desc || db.descEdit === idx)
+            ? '<div class="tx-desc" contenteditable="true" spellcheck="false" data-descline="' + idx + '">' + esc(n.desc || '') + '</div>'
+            : '')
+      + '</div>'
       + '</div>';
   });
 
@@ -1202,9 +1319,17 @@ function renderPC(){
     body = renderGrid(db.folderId, f ? f.name : '文件夹');
   } else {
     const parent = doc.parent ? db.nodes[doc.parent] : null;
-    crumb = '<button data-act="go-root">我的文档</button>'
-      + (parent ? '<span>/</span><button data-act="open-folder" data-id="' + parent.id + '">' + esc(parent.name) + '</button>' : '')
-      + '<span>/</span><b>' + esc(doc.name) + '</b>';
+    if (db.focusId && !isMap){
+      const fi = doc.outline.findIndex(x => x.id === db.focusId);
+      const ft = fi >= 0 ? doc.outline[fi].text : '';
+      crumb = '<button data-act="go-root">我的文档</button>'
+        + '<span>/</span><button data-act="exit-focus">' + esc(doc.name) + '</button>'
+        + '<span>/</span><b>' + esc(ft) + '</b>';
+    } else {
+      crumb = '<button data-act="go-root">我的文档</button>'
+        + (parent ? '<span>/</span><button data-act="open-folder" data-id="' + parent.id + '">' + esc(parent.name) + '</button>' : '')
+        + '<span>/</span><b>' + esc(doc.name) + '</b>';
+    }
     body = isMap ? renderMapView() : renderDocView();
   }
 
@@ -1223,13 +1348,75 @@ function renderPC(){
   }
 
   const top = '<div class="tb">'
+    + '<button class="tb-ic tb-col" data-act="toggle-side" title="收起 / 展开侧栏">' + I.panel + '</button>'
     + '<div class="tb-crumb">' + crumb + '</div>'
     + '<div class="tb-right">' + right + (db.menu ? levelMenu() : '') + '</div>'
     + '</div>';
 
-  return '<div class="app">' + side
-    + '<section class="main">' + top + '<div class="canvas">' + body + '</div></section>'
-    + '</div>';
+  return '<div class="app">' + (db.sideOpen ? side : '')
+    + '<section class="main">' + top
+    + '<div class="canvas">' + body + (db.lineMenu ? lineMenuHTML() : '') + '</div>'
+    + '</section></div>';
+}
+
+function lineMenuHTML(){
+  const m = db.lineMenu;
+  const ol = cur().outline;
+  const n = ol[m.i];
+  if (!n) return '';
+
+  let inner = '';
+
+  if (m.sub === 'color' || m.sub === 'mark'){
+    const colors = m.sub === 'color'
+      ? ['#1A1A1A','#8E8F97','#D64545','#E08A1E','#C9A227','#2E8B57','#3B6BE8','#8A4FD8','#C2185B','#0E9AA7']
+      : ['#FFF3B0','#FFD9D9','#D9F0FF','#DFF5DF','#F0E2FF','#FFE8CC','#EDEDED','#D8F3EC','#FCE4F0','#E6EEFF'];
+    const act = m.sub === 'color' ? 'lsetcolor' : 'lsetmark';
+    inner = '<div class="lm-back" data-act="lback">‹ 返回</div>'
+      + '<div class="lm-swatches">'
+      + colors.map(c => '<span class="lm-sw" style="background:' + c + '" data-act="' + act + '" data-v="' + c + '"></span>').join('')
+      + '</div>'
+      + '<div class="lm-item" data-act="' + act + '" data-v="" style="margin-top:3px">清除</div>';
+  } else if (m.sub === 'icon'){
+    const emojis = ['📌','⭐','🔥','💡','✅','📎','🎯','📖','⚠️','🚀'];
+    inner = '<div class="lm-back" data-act="lback">‹ 返回</div>'
+      + '<div class="lm-emoji">'
+      + emojis.map(e => '<span data-act="lseticon" data-v="' + e + '">' + e + '</span>').join('')
+      + '</div>'
+      + '<div class="lm-item" data-act="lseticon" data-v="">清除图标</div>';
+  } else {
+    inner = '<div class="lm-row">'
+      + '<b data-act="llevel" data-n="0">H<i>1</i></b>'
+      + '<b data-act="llevel" data-n="1">H<i>2</i></b>'
+      + '<b data-act="llevel" data-n="2">H<i>3</i></b>'
+      + '<b data-act="llevel" data-n="3">T</b>'
+      + '</div>'
+      + '<div class="lm-row">'
+      + '<b data-act="lfmt" data-f="bold" style="font-weight:800">B</b>'
+      + '<b data-act="lfmt" data-f="italic" style="font-style:italic">I</b>'
+      + '<b data-act="lfmt" data-f="underline" style="text-decoration:underline">U</b>'
+      + '<b data-act="lfmt" data-f="strikeThrough" style="text-decoration:line-through">S</b>'
+      + '</div>'
+      + '<div class="lm-sep"></div>'
+      + '<div class="lm-item" data-act="lsub" data-s="color"><span class="ic2">A</span>字体颜色<span class="ar">›</span></div>'
+      + '<div class="lm-item" data-act="lsub" data-s="mark"><span class="ic2">▮</span>荧光笔<span class="ar">›</span></div>'
+      + '<div class="lm-item" data-act="ldesc"><span class="ic2">≡</span>编辑描述</div>'
+      + '<div class="lm-sep"></div>'
+      + '<div class="lm-item" data-act="lnone"><span class="ic2">▣</span>添加图片</div>'
+      + '<div class="lm-item" data-act="ltodo"><span class="ic2">☑</span>' + (n.todo ? '取消待办' : '添加待办') + '</div>'
+      + '<div class="lm-item" data-act="lsub" data-s="icon"><span class="ic2">☺</span>添加图标<span class="ar">›</span></div>'
+      + '<div class="lm-item" data-act="lnone"><span class="ic2">▦</span>添加表格</div>'
+      + '<div class="lm-sep"></div>'
+      + (hasKids(ol, m.i) ? '<div class="lm-item" data-act="lfocus"><span class="ic2">↳</span>进入此主题</div>' : '')
+      + '<div class="lm-item" data-act="lcopy"><span class="ic2">⧉</span>复制主题</div>'
+      + '<div class="lm-item" data-act="lnone"><span class="ic2">⇄</span>复制主题链接</div>'
+      + '<div class="lm-item" data-act="lnone"><span class="ic2">↧</span>导出</div>'
+      + '<div class="lm-sep"></div>'
+      + '<div class="lm-item danger" data-act="ldel"><span class="ic2">✕</span>删除</div>'
+      + '<div class="lm-foot"><div>编辑于：' + esc(cur().mtime || '刚刚') + '</div><div>选中字数：' + (n.text || '').length + '</div></div>';
+  }
+
+  return '<div class="lm" style="left:' + m.left + 'px;top:' + m.top + 'px">' + inner + '</div>';
 }
 
 function levelMenu(){
@@ -1245,18 +1432,42 @@ function levelMenu(){
 
 function renderDocView(){
   const doc = cur();
-  const count = doc.outline.length;
-  const chars = doc.outline.reduce((s, n) => s + (n.text || '').length, 0);
-  return '<div class="doc" id="docScroll">'
+  let ol = doc.outline;
+  let range = null;
+  let baseLv = 0;
+  let title = doc.name;
+  let desc = doc.desc;
+  let focused = false;
+
+  if (db.focusId){
+    const fi = ol.findIndex(x => x.id === db.focusId);
+    if (fi >= 0){
+      const lv = ol[fi].level;
+      let j = fi + 1;
+      while (j < ol.length && ol[j].level > lv) j++;
+      // 只显示子主题，标题已经是主题本身
+      range = [fi + 1, j];
+      baseLv = lv + 1;
+      title = ol[fi].text;
+      desc = ol[fi].desc || '';
+      focused = true;
+    }
+  }
+
+  const span = range ? (range[1] - range[0]) : ol.length;
+  const chars = ol.slice(range ? range[0] : 0, range ? range[1] : ol.length)
+    .reduce((s, n) => s + (n.text || '').length, 0);
+
+  return '<div class="doc' + (db.sideOpen ? '' : ' wide') + '" id="docScroll">'
     + '<div class="doc-inner">'
-    +   '<h1 class="doc-title" contenteditable="true" spellcheck="false" data-title="1">' + esc(doc.name) + '</h1>'
-    +   '<div class="doc-desc" contenteditable="true" spellcheck="false" data-desc="1">' + esc(doc.desc || '') + '</div>'
-    +   renderOutline(doc.outline)
+    +   '<h1 class="doc-title" contenteditable="true" spellcheck="false" data-title="' + (focused ? '0' : '1') + '">' + esc(title) + '</h1>'
+    +   (focused ? '' : '<div class="doc-desc" contenteditable="true" spellcheck="false" data-desc="1">' + esc(desc || '') + '</div>')
+    +   renderOutline(ol, 'ol', 24, { baseLv, range })
     +   '<div class="doc-add" data-act="add-line">' + I.plus + ' 新主题</div>'
     +   '<div class="doc-foot">'
     +     '<div class="doc-foot-l">@被下列文档引用 · 0</div>'
     +     '<div class="doc-foot-l">发现相关文档 · 1</div>'
-    +     '<div class="doc-foot-c">当前文档 ' + count + ' 条主题 · 共 ' + chars + ' 字</div>'
+    +     '<div class="doc-foot-c">当前' + (focused ? '页面' : '文档') + ' ' + span + ' 条主题 · 共 ' + chars + ' 字</div>'
     +   '</div>'
     + '</div></div>';
 }
@@ -1544,6 +1755,10 @@ document.addEventListener('input', (e) => {
     cur().desc = t.textContent.trim();
     return;
   }
+  if (t.dataset.descline){
+    cur().outline[+t.dataset.descline].desc = t.textContent;
+    return;
+  }
   if (t.classList.contains('tx')){
     const line = t.closest('.ln');
     const idx = +line.dataset.idx;
@@ -1593,6 +1808,17 @@ document.addEventListener('click', (e) => {
   if (db.menu && !e.target.closest('.menu') && !(el && el.dataset.act === 'menu-level')){
     db.menu = false; staleMenu = true;
   }
+  if (db.lineMenu && !e.target.closest('.lm') && !(el && el.dataset.act === 'linemenu')){
+    db.lineMenu = null; staleMenu = true;
+  }
+
+  // 点行内任意位置 → 选中该行（不重绘，避免打断输入）
+  const ln = e.target.closest('.ln');
+  if (ln && ln.dataset.nid !== db.selLine){
+    document.querySelectorAll('.ln.sel').forEach(x => x.classList.remove('sel'));
+    ln.classList.add('sel');
+    db.selLine = ln.dataset.nid;
+  }
 
   // 设备切换
   const dev = e.target.closest('[data-dev]');
@@ -1627,14 +1853,58 @@ document.addEventListener('click', (e) => {
 
   if (act === 'add-line'){
     const ol = cur().outline;
-    const last = ol[ol.length - 1];
-    const nn = { id:nid(), text:'', level: last ? Math.min(last.level, 1) : 0, done:false, collapsed:false };
-    ol.push(nn);
+    let insertAt = ol.length;
+    let lv = 0;
+
+    if (db.focusId){
+      const fi = ol.findIndex(x => x.id === db.focusId);
+      if (fi >= 0){
+        lv = ol[fi].level + 1;
+        let j = fi + 1;
+        while (j < ol.length && ol[j].level > ol[fi].level) j++;
+        insertAt = j;
+      }
+    } else {
+      const last = ol[ol.length - 1];
+      lv = last ? Math.min(last.level, 1) : 0;
+    }
+
+    const nn = { id:nid(), text:'', level:lv, done:false, collapsed:false };
+    ol.splice(insertAt, 0, nn);
     render(); focusLine(nn.id);
     return;
   }
 
   if (act === 'fold'){ toggleFold(+el.dataset.i); return; }
+
+  // 行菜单
+  if (act === 'linemenu'){ openLineMenu(+el.dataset.i, el); return; }
+  if (act === 'lback'){ db.lineMenu.sub = null; render(); return; }
+  if (act === 'lsub'){ db.lineMenu.sub = el.dataset.s; render(); return; }
+  if (act === 'llevel'){ setLevelTo(db.lineMenu.i, +el.dataset.n); closeLineMenu(); return; }
+  if (act === 'lfmt'){ toggleFmt(el.dataset.f); return; }
+  if (act === 'lsetcolor'){ setLineProp('color', el.dataset.v); return; }
+  if (act === 'lsetmark'){ setLineProp('mark', el.dataset.v); return; }
+  if (act === 'lseticon'){ setLineProp('icon', el.dataset.v); return; }
+  if (act === 'ltodo'){
+    const n = cur().outline[db.lineMenu.i];
+    n.todo = !n.todo;
+    if (!n.todo) n.done = false;
+    closeLineMenu(); return;
+  }
+  if (act === 'ldesc'){ startDescEdit(db.lineMenu.i); return; }
+  if (act === 'ldel'){ const i = db.lineMenu.i; db.lineMenu = null; removeLine(i); return; }
+  if (act === 'lcopy'){ copyLine(db.lineMenu.i); return; }
+  if (act === 'lfocus'){ enterFocus(db.lineMenu.i); return; }
+  if (act === 'toggletodo'){
+    const i = +el.dataset.i;
+    cur().outline[i].done = !cur().outline[i].done;
+    render(); return;
+  }
+  if (act === 'toggle-side'){ db.sideOpen = !db.sideOpen; render(); return; }
+  if (act === 'exit-focus'){ db.focusId = null; render(); return; }
+  if (act === 'none'){ return; }
+  if (act === 'lnone'){ return; }
 
   // 弹层
   if (act === 'dlg-cancel'){ closeDialog(); return; }
@@ -1710,6 +1980,9 @@ function openDoc(id){
   db.view = 'doc';
   db.mMap = false;
   db.menu = false;
+  db.lineMenu = null;
+  db.focusId = null;
+  db.selLine = null;
   if (d.parent) db.expanded.add(d.parent);
   db.recent = [id, ...db.recent.filter(x => x !== id)].slice(0, 6);
   render();
@@ -1736,6 +2009,77 @@ function collapseToLevel(n){
   });
   db.menu = false;
   render();
+}
+
+/* --- 行菜单 --- */
+function openLineMenu(i, handleEl){
+  const canvas = document.querySelector('.canvas');
+  if (!canvas) return;
+  const cr = canvas.getBoundingClientRect();
+  const hr = handleEl.getBoundingClientRect();
+  const s = parseFloat(getComputedStyle(stage).getPropertyValue('--s')) || 1;
+  let left = (hr.left - cr.left) / s - 178;
+  let top = (hr.top - cr.top) / s - 6;
+  db.lineMenu = { i, left: Math.max(left, 6), top: Math.max(top, 6), sub: null };
+  db.selLine = cur().outline[i].id;
+  db.menu = false;
+  render();
+}
+
+function closeLineMenu(){
+  db.lineMenu = null;
+  render();
+}
+
+function setLevelTo(i, lv){
+  const ol = cur().outline;
+  const oldLv = ol[i].level;
+  if (lv === oldLv) return;
+  const diff = lv - oldLv;
+  ol[i].level = lv;
+  let j = i + 1;
+  while (j < ol.length && ol[j].level > oldLv){ ol[j].level += diff; j++; }
+}
+
+function setLineProp(k, v){
+  const m = db.lineMenu;
+  if (!m) return;
+  const n = cur().outline[m.i];
+  if (!n) return;
+  if (v) n[k] = v; else delete n[k];
+  closeLineMenu();
+}
+
+function toggleFmt(k){
+  const m = db.lineMenu;
+  if (!m) return;
+  const n = cur().outline[m.i];
+  n.fmt = n.fmt || {};
+  n.fmt[k] = !n.fmt[k];
+  closeLineMenu();
+}
+
+function copyLine(i){
+  const t = cur().outline[i].text || '';
+  try { navigator.clipboard.writeText(t); } catch(e){}
+  closeLineMenu();
+}
+
+function enterFocus(i){
+  const n = cur().outline[i];
+  if (!hasKids(cur().outline, i)) return;
+  n.collapsed = false;
+  db.focusId = n.id;
+  db.selLine = null;
+  closeLineMenu();
+}
+
+function startDescEdit(i){
+  db.descEdit = i;
+  db.lineMenu = null;
+  render();
+  const row = document.querySelector('[data-nid="' + cur().outline[i].id + '"] .tx-desc');
+  if (row) row.focus();
 }
 
 /* ==========================================================
