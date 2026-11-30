@@ -1,0 +1,1612 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>幕布 App · 原型（PC / 移动端三方向）</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 18V6l8 7 8-7v12' stroke='%23111' stroke-width='2.2' fill='none' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+<!--
+  一次性的原型，用来回答：幕布 app 复刻成什么样才对？
+  三个结构不同的方向，?variant=A|B|C 切换，← → 键也可以。
+  纯静态单文件，双击即开。没有持久化，状态都在内存里。
+-->
+<style>
+/* ============================================================
+   0. 基础
+   ============================================================ */
+*,*::before,*::after{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",Roboto,sans-serif;
+  color:#1b1b1d;
+  background:#EDEEF1;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  text-rendering:optimizeLegibility;
+  overflow:hidden;
+}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;}
+h1,h2,h3,p{margin:0;font-weight:inherit;}
+
+/* 陈列台背景 */
+.board{
+  position:fixed;inset:0;
+  display:flex;flex-direction:column;
+  background:
+    radial-gradient(1200px 520px at 50% -6%, #F8F9FB 0%, rgba(248,249,251,0) 62%),
+    radial-gradient(900px 700px at 50% 108%, #E4E6EB 0%, rgba(228,230,235,0) 60%),
+    #EDEEF1;
+}
+
+/* ============================================================
+   1. 顶部说明条
+   ============================================================ */
+.board-head{
+  flex:0 0 auto;
+  display:flex;align-items:center;justify-content:space-between;
+  gap:16px;padding:16px 24px 10px;
+}
+.bh-left{display:flex;align-items:baseline;gap:10px;min-width:0;}
+.bh-tag{
+  font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;
+  color:#6E7078;background:#fff;border:1px solid #DFE1E6;
+  padding:3px 7px;border-radius:5px;line-height:1;transform:translateY(-1px);
+}
+.bh-title{font-size:13.5px;font-weight:600;color:#26262A;letter-spacing:.01em;}
+.bh-desc{
+  font-size:12px;color:#8A8C94;line-height:1.5;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.bh-right{display:flex;align-items:center;gap:8px;flex:0 0 auto;}
+.bh-dev{display:flex;background:#E2E4E9;border-radius:7px;padding:2px;gap:2px;}
+.bh-dev b{
+  font-size:11.5px;font-weight:500;color:#5C5E66;
+  padding:5px 11px;border-radius:5px;line-height:1;cursor:pointer;
+  transition:background .16s ease,color .16s ease;
+}
+.bh-dev b:hover{color:#26262A;}
+.bh-dev b.on{background:#fff;color:#1B1B1D;box-shadow:0 1px 2px rgba(0,0,0,.10),0 0 0 .5px rgba(0,0,0,.04);}
+
+/* ============================================================
+   2. 舞台（等比缩放）
+   ============================================================ */
+.stage-wrap{
+  flex:1 1 auto;min-height:0;
+  display:flex;align-items:center;justify-content:center;
+  padding:12px 24px 96px;
+  overflow:hidden;
+}
+.stage-holder{position:relative;flex:0 0 auto;}
+.stage{
+  --s:1;
+  width:1468px;height:680px;
+  display:flex;align-items:center;justify-content:center;gap:48px;
+  transform:scale(var(--s));
+  transform-origin:top left;
+  will-change:transform;
+}
+.stage.solo{width:320px;}
+.stage.solo .win{display:none;}
+.stage.only-pc .phone{display:none;}
+.stage.only-pc{width:1100px;}
+
+/* ============================================================
+   3. 道具：macOS 窗口壳（不属于设计本身）
+   ============================================================ */
+.win{
+  position:relative;
+  width:1100px;height:680px;flex:0 0 auto;
+  display:flex;flex-direction:column;
+  border-radius:12px;overflow:hidden;
+  background:#fff;
+  box-shadow:
+    0 0 0 .8px rgba(0,0,0,.10),
+    0 1px 2px rgba(0,0,0,.06),
+    0 12px 26px -12px rgba(20,22,30,.26),
+    0 44px 80px -34px rgba(20,22,30,.30);
+}
+.win-bar{
+  flex:0 0 44px;height:44px;
+  display:flex;align-items:center;gap:14px;
+  padding:0 15px;
+  background:#F5F5F6;
+  border-bottom:1px solid #E4E4E7;
+  position:relative;z-index:5;
+  user-select:none;
+}
+.lights{display:flex;gap:8px;flex:0 0 auto;}
+.lights i{
+  display:block;width:12px;height:12px;border-radius:50%;
+  box-shadow:inset 0 0 0 .6px rgba(0,0,0,.14);
+}
+.lights i:nth-child(1){background:#FF5F57;}
+.lights i:nth-child(2){background:#FEBC2E;}
+.lights i:nth-child(3){background:#28C840;}
+.win-title{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  font-size:12.5px;font-weight:500;color:#6E7078;letter-spacing:.02em;
+  white-space:nowrap;
+}
+.win-bar-right{margin-left:auto;display:flex;align-items:center;gap:6px;}
+.win-sync{font-size:11px;color:#9A9CA4;display:flex;align-items:center;gap:5px;}
+.win-sync i{width:5px;height:5px;border-radius:50%;background:#33C759;display:block;}
+.win-body{flex:1 1 auto;min-height:0;position:relative;display:flex;overflow:hidden;}
+
+/* ============================================================
+   4. 道具：iPhone 壳
+   ============================================================ */
+.phone{
+  position:relative;flex:0 0 auto;
+  width:320px;height:660px;
+  border-radius:52px;
+  padding:11px;
+  background:
+    linear-gradient(96deg,#5C6068 0%,#3A3D44 6%,#7A7E86 13%,#2E3137 26%,#54585F 42%,#33363C 58%,#767A82 76%,#2B2E33 90%,#575B62 100%);
+  box-shadow:
+    0 0 0 .8px rgba(0,0,0,.55),
+    inset 0 0 0 1px rgba(255,255,255,.16),
+    0 18px 34px -14px rgba(20,22,30,.34),
+    0 46px 80px -34px rgba(20,22,30,.30);
+}
+.phone::before,.phone::after{
+  content:"";position:absolute;width:2px;border-radius:2px;
+  background:linear-gradient(180deg,#6C7078,#2C2F34);
+}
+.phone::before{left:-2px;top:150px;height:34px;}
+.phone::after{left:-2px;top:196px;height:58px;}
+.ph-screen{
+  position:relative;width:100%;height:100%;
+  border-radius:41px;overflow:hidden;
+  background:#fff;
+  display:flex;flex-direction:column;
+}
+.island{
+  position:absolute;top:8px;left:50%;transform:translateX(-50%);
+  width:94px;height:25px;border-radius:13px;background:#000;
+  z-index:40;
+}
+.island::after{
+  content:"";position:absolute;right:9px;top:50%;transform:translateY(-50%);
+  width:7px;height:7px;border-radius:50%;
+  background:radial-gradient(circle at 34% 30%, #2B3A55 0%, #10202F 55%, #060B10 100%);
+  box-shadow:inset 0 0 0 .6px rgba(120,160,220,.35);
+}
+.ph-status{
+  position:absolute;top:0;left:0;right:0;height:44px;z-index:35;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 22px 0 26px;pointer-events:none;
+}
+.ph-time{font-size:13px;font-weight:600;letter-spacing:.01em;color:#111;}
+.ph-sig{display:flex;align-items:center;gap:4.5px;}
+.ph-home{
+  position:absolute;bottom:6px;left:50%;transform:translateX(-50%);
+  width:122px;height:4.5px;border-radius:3px;background:#111;opacity:.82;z-index:36;
+  pointer-events:none;
+}
+.ph-content{
+  position:absolute;inset:0;
+  padding-top:44px;padding-bottom:20px;
+  display:flex;flex-direction:column;min-height:0;
+}
+
+/* ============================================================
+   5. 大纲行（三方向共用内容模式，尺寸/颜色由各自作用域覆盖）
+   ============================================================ */
+.ol{--ind:24px;--fs0:15.5px;--fs1:15px;--fs2:14.2px;--lh:1.76;}
+.ol-row{
+  padding-left:calc(var(--d) * var(--ind) + 15px);
+  position:relative;
+  transition:background .12s ease;
+}
+.ol-bul{
+  display:inline-block;width:0;height:0;position:relative;
+  vertical-align:middle;
+}
+.ol-dot{
+  position:absolute;left:-13px;top:1px;
+  width:5px;height:5px;border-radius:50%;
+  background:#C2C3C9;display:block;
+  transform:translateY(-50%);
+  transition:background .12s ease,opacity .12s ease;
+}
+.ol-tri{
+  position:absolute;left:-14px;top:1px;
+  width:0;height:0;opacity:0;
+  border-left:4.5px solid #B4B5BC;
+  border-top:3.6px solid transparent;border-bottom:3.6px solid transparent;
+  transform:translateY(-50%) rotate(0deg);
+  transition:opacity .12s ease,transform .14s ease;
+}
+.ol-row:hover .ol-dot{opacity:0;}
+.ol-row:hover .ol-tri{opacity:1;}
+.ol-row.is-folded .ol-dot{opacity:0;}
+.ol-row.is-folded .ol-tri{opacity:1;transform:translateY(-50%) rotate(-90deg);}
+.ol-txt{
+  display:block;
+  font-size:var(--fs1);line-height:var(--lh);
+  padding:3px 6px 3px 0;
+  color:#2C2D32;
+  transition:color .12s ease;
+}
+.ol-row[style*="--d:0"] .ol-txt{font-size:var(--fs0);font-weight:600;color:#191A1D;padding-top:17px;padding-bottom:6px;}
+.ol-row:first-child .ol-txt{padding-top:4px;}
+.ol-row[style*="--d:0"] .ol-dot{width:6.5px;height:6.5px;background:#A8A9B1;}
+.ol-row[style*="--d:2"] .ol-txt{color:#4B4C54;}
+.ol-row.is-done .ol-txt{color:#A9AAB1;text-decoration:line-through;text-decoration-thickness:1px;}
+.ol-row.is-done .ol-dot{background:#C9CAD0;}
+.ol-quote{border-left:2px solid #FFC44D;padding-left:8px;margin-left:-10px;}
+
+/* ============================================================
+   6. variant A — 原味复刻
+   ============================================================ */
+.v-a .win-body{background:#fff;}
+
+.a-app{display:flex;width:100%;height:100%;}
+.a-side{
+  flex:0 0 238px;width:238px;
+  background:#FAFAFB;border-right:1px solid #EAEAEE;
+  display:flex;flex-direction:column;min-height:0;
+}
+.a-side-top{
+  display:flex;align-items:center;gap:7px;
+  padding:12px 12px 10px;
+}
+.a-brand{width:20px;height:20px;flex:0 0 auto;display:block;}
+.a-new{
+  flex:1 1 auto;display:flex;align-items:center;gap:6px;
+  height:29px;padding:0 9px;border-radius:6px;
+  background:#fff;border:1px solid #E3E3E8;
+  font-size:12.5px;font-weight:500;color:#3A3B40;
+  box-shadow:0 1px 1px rgba(0,0,0,.03);
+  transition:border-color .14s ease,box-shadow .14s ease;
+}
+.a-new:hover{border-color:#CFCFD6;box-shadow:0 1px 3px rgba(0,0,0,.06);}
+.a-new .plus{font-size:14px;color:#8A8B93;line-height:1;}
+.a-icon{
+  flex:0 0 auto;width:29px;height:29px;border-radius:6px;
+  display:grid;place-items:center;color:#8A8B93;
+  transition:background .14s ease,color .14s ease;
+}
+.a-icon:hover{background:#EFEFF2;color:#4A4B52;}
+.a-side-scroll{flex:1 1 auto;min-height:0;overflow:hidden;padding:2px 8px 10px;}
+.a-group{
+  font-size:10.5px;font-weight:600;letter-spacing:.07em;color:#A6A7AE;
+  padding:12px 8px 5px;text-transform:uppercase;
+}
+.a-doc{
+  display:flex;align-items:center;gap:7px;
+  height:29px;padding:0 8px;border-radius:5px;
+  font-size:12.8px;color:#3E3F45;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  cursor:pointer;
+  transition:background .12s ease;
+}
+.a-doc:hover{background:#F1F1F4;}
+.a-doc.on{background:#ECEEF6;color:#1F2230;font-weight:500;}
+.a-doc svg{flex:0 0 auto;opacity:.55;}
+.a-doc.on svg{opacity:.9;}
+.a-doc span{overflow:hidden;text-overflow:ellipsis;}
+.a-fold{
+  display:flex;align-items:center;gap:7px;
+  height:29px;padding:0 8px;border-radius:5px;
+  font-size:12.8px;color:#3E3F45;cursor:pointer;
+}
+.a-fold:hover{background:#F1F1F4;}
+.a-fold em{margin-left:auto;font-style:normal;font-size:11px;color:#ABACB3;}
+.a-fold .caret{
+  width:0;height:0;border-left:4px solid #B6B7BE;
+  border-top:3.2px solid transparent;border-bottom:3.2px solid transparent;
+  flex:0 0 auto;
+}
+.a-user{
+  border-top:1px solid #EAEAEE;
+  display:flex;align-items:center;gap:8px;padding:10px 12px;
+  flex:0 0 auto;
+}
+.a-ava{
+  width:22px;height:22px;border-radius:50%;flex:0 0 auto;
+  background:linear-gradient(135deg,#C8CCD8,#9AA1B4);
+  display:grid;place-items:center;
+  font-size:9.5px;font-weight:700;color:#fff;letter-spacing:.02em;
+}
+.a-uname{font-size:12px;color:#3E3F45;font-weight:500;}
+.a-uplan{font-size:10px;color:#AAABB2;margin-left:auto;}
+
+.a-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;position:relative;}
+.a-main::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:30px;
+  background:linear-gradient(rgba(255,255,255,0),#fff 72%);
+  pointer-events:none;
+}
+.a-toolbar{
+  flex:0 0 46px;height:46px;
+  display:flex;align-items:center;gap:10px;
+  padding:0 16px;border-bottom:1px solid #F0F0F3;
+}
+.a-crumb{
+  font-size:12px;color:#A2A3AA;
+  display:flex;align-items:center;gap:6px;
+  white-space:nowrap;overflow:hidden;
+}
+.a-crumb b{color:#4A4B52;font-weight:500;}
+.a-tools{margin-left:auto;display:flex;align-items:center;gap:8px;}
+.a-seg{
+  display:flex;background:#F3F3F6;border-radius:6px;padding:2px;gap:1px;
+}
+.a-seg b{
+  font-size:11.8px;font-weight:500;color:#77787F;
+  padding:4.5px 10px;border-radius:4.5px;line-height:1;cursor:pointer;
+  display:flex;align-items:center;gap:4px;
+  transition:background .14s ease,color .14s ease;
+}
+.a-seg b.on{background:#fff;color:#1B1B1D;box-shadow:0 1px 2px rgba(0,0,0,.09);}
+.a-btn{
+  height:27px;padding:0 10px;border-radius:6px;
+  font-size:11.8px;color:#5A5B63;
+  display:inline-flex;align-items:center;gap:5px;
+  border:1px solid transparent;
+  transition:background .14s ease,border-color .14s ease;
+}
+.a-btn:hover{background:#F4F4F7;}
+.a-btn.primary{
+  background:#1B1B1D;color:#fff;font-weight:500;
+}
+.a-btn.primary:hover{background:#33343A;}
+.a-editor{
+  flex:1 1 auto;min-height:0;overflow-y:auto;
+  padding:38px 56px 28px;
+  scrollbar-width:none;
+}
+.a-editor::-webkit-scrollbar{display:none;}
+.a-inner{max-width:660px;margin:0 auto;}
+.a-h1{
+  font-size:27px;font-weight:700;letter-spacing:-.01em;color:#151619;
+  line-height:1.32;outline:none;
+}
+.a-meta{
+  margin-top:9px;font-size:11.5px;color:#ADADB4;display:flex;align-items:center;gap:8px;
+}
+.a-meta i{width:3px;height:3px;border-radius:50%;background:#D2D2D8;display:block;}
+.a-ol{margin-top:22px;}
+.a-foot{
+  position:absolute;right:20px;bottom:14px;
+  font-size:11px;color:#C4C5CB;display:flex;align-items:center;gap:10px;
+}
+
+/* A · 导图视图 */
+.a-map-wrap{
+  flex:1 1 auto;min-height:0;position:relative;
+  background:#FCFCFD;
+}
+.a-map-wrap svg{display:block;width:100%;height:100%;}
+.a-map-ctrl{
+  position:absolute;right:16px;bottom:14px;
+  display:flex;align-items:center;gap:2px;
+  background:#fff;border:1px solid #E7E7EB;border-radius:7px;
+  box-shadow:0 2px 6px rgba(0,0,0,.06);padding:2px;
+}
+.a-map-ctrl b{
+  width:26px;height:24px;display:grid;place-items:center;
+  font-size:13px;color:#6E6F77;border-radius:5px;cursor:pointer;
+}
+.a-map-ctrl b:hover{background:#F4F4F7;}
+
+/* A · 移动端 */
+.a-m{position:relative;display:flex;flex-direction:column;height:100%;background:#fff;}
+.a-m-head{
+  flex:0 0 auto;display:flex;align-items:flex-end;justify-content:space-between;
+  padding:8px 18px 10px;
+}
+.a-m-head h1{font-size:25px;font-weight:700;letter-spacing:-.015em;color:#131417;}
+.a-m-acts{display:flex;align-items:center;gap:12px;padding-bottom:3px;color:#7C7D85;}
+.a-m-tip{
+  padding:0 18px 12px;font-size:11px;color:#B0B1B8;
+  display:flex;align-items:center;gap:5px;
+}
+.a-m-tip i{width:4px;height:4px;border-radius:50%;background:#37C25E;display:block;}
+.a-m-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;padding-bottom:14px;scrollbar-width:none;}
+.a-m-scroll::-webkit-scrollbar{display:none;}
+.a-m-sec{
+  padding:10px 18px 6px;font-size:10.5px;font-weight:600;
+  letter-spacing:.08em;color:#ADADB4;text-transform:uppercase;
+}
+.a-m-folders{display:flex;gap:8px;padding:0 18px 6px;}
+.a-m-fl{
+  flex:1 1 0;min-width:0;
+  background:#F7F7F9;border-radius:9px;padding:9px 9px 8px;
+}
+.a-m-fl i{
+  display:block;width:18px;height:13px;border-radius:0 2.5px 2.5px 2.5px;
+  margin-bottom:8px;position:relative;
+}
+.a-m-fl i::before{
+  content:"";position:absolute;left:0;top:-4px;
+  width:9px;height:5px;border-radius:2.5px 2.5px 0 0;
+  background:inherit;
+}
+.a-m-fl b{display:block;font-size:11.5px;font-weight:500;color:#33343A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.a-m-fl em{display:block;font-style:normal;font-size:9.5px;color:#ADADB4;margin-top:2px;}
+.a-m-doc{
+  display:flex;align-items:center;gap:11px;
+  padding:10.5px 18px;
+  border-bottom:1px solid #F4F4F6;
+  cursor:pointer;
+}
+.a-m-doc:active{background:#FAFAFB;}
+.a-m-ic{
+  flex:0 0 auto;width:27px;height:27px;border-radius:6px;
+  background:#F3F4F8;display:grid;place-items:center;color:#9A9CA8;
+}
+.a-m-txt{flex:1 1 auto;min-width:0;}
+.a-m-txt b{
+  display:block;font-size:13.5px;font-weight:500;color:#22232A;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.a-m-txt em{
+  display:block;font-style:normal;font-size:10.5px;color:#B0B1B8;margin-top:2.5px;
+}
+.a-m-more{flex:0 0 auto;color:#C4C5CB;font-size:15px;letter-spacing:1px;padding:0 2px;}
+.a-m-more-row{
+  display:flex;align-items:center;justify-content:center;gap:4px;
+  padding:15px 0 4px;font-size:11px;color:#A9AAB1;cursor:pointer;
+}
+.a-m-more-row span{font-size:13px;color:#C4C5CB;}
+.a-m-fab{
+  position:absolute;right:16px;bottom:78px;z-index:20;
+  width:48px;height:48px;border-radius:50%;
+  background:#1B1B1D;color:#fff;
+  display:grid;place-items:center;
+  box-shadow:0 5px 14px rgba(0,0,0,.26),0 1px 3px rgba(0,0,0,.2);
+  font-size:24px;font-weight:300;line-height:1;
+}
+.a-m-tab{
+  flex:0 0 auto;height:54px;
+  border-top:1px solid #EFEFF2;
+  display:flex;align-items:center;
+  padding:0 6px 4px;background:#fff;
+}
+.a-m-tab div{
+  flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding-top:7px;color:#B3B4BB;font-size:10px;
+}
+.a-m-tab div.on{color:#1B1B1D;}
+.a-m-tab div.on svg{opacity:1;}
+.a-m-tab svg{opacity:.85;}
+
+/* A · 移动端文档页 */
+.a-mv{display:flex;flex-direction:column;height:100%;background:#fff;}
+.a-mv-head{
+  flex:0 0 auto;height:46px;
+  display:flex;align-items:center;gap:6px;
+  padding:0 10px;
+}
+.a-mv-head .back{
+  width:32px;height:32px;display:grid;place-items:center;color:#5A5B63;
+}
+.a-mv-head .grow{flex:1 1 auto;text-align:center;font-size:11px;color:#B0B1B8;}
+.a-mv-head .act{
+  height:28px;padding:0 9px;border-radius:15px;
+  display:inline-flex;align-items:center;gap:4px;
+  font-size:11.5px;color:#4C4D55;background:#F4F4F7;
+}
+.a-mv-head .act.on{background:#1B1B1D;color:#fff;}
+.a-mv-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:6px 20px 8px;scrollbar-width:none;}
+.a-mv-body::-webkit-scrollbar{display:none;}
+.a-mv-body h2{font-size:20px;font-weight:700;letter-spacing:-.01em;line-height:1.35;color:#151619;margin-bottom:14px;}
+.a-mv-bar{
+  flex:0 0 auto;height:44px;display:flex;align-items:center;gap:2px;
+  padding:0 8px;border-top:1px solid #F0F0F3;background:#fff;
+}
+.a-mv-bar b{
+  flex:1 1 0;height:30px;border-radius:6px;
+  display:grid;place-items:center;
+  font-size:11px;font-weight:500;color:#5A5B63;background:#F6F6F8;
+}
+.a-mv-bar b.hi{background:#EEEEF2;color:#26272C;}
+
+/* ============================================================
+   7. variant B — 同屏双视
+   ============================================================ */
+.v-b .win-body{background:#fff;}
+.b-app{display:flex;width:100%;height:100%;}
+.b-rail{
+  flex:0 0 56px;width:56px;
+  background:#F7F8FA;border-right:1px solid #E9EAEF;
+  display:flex;flex-direction:column;align-items:center;
+  padding:12px 0 12px;gap:4px;
+}
+.b-logo{margin-bottom:12px;}
+.b-rb{
+  width:34px;height:34px;border-radius:8px;
+  display:grid;place-items:center;color:#9095A3;
+  transition:background .14s ease,color .14s ease;
+}
+.b-rb:hover{background:#ECEEF4;color:#4A4F5C;}
+.b-rb.on{background:#E8EAFB;color:#4F46E5;}
+.b-rail-foot{margin-top:auto;}
+.b-ava2{
+  width:26px;height:26px;border-radius:50%;
+  background:linear-gradient(135deg,#B9C0D6,#7C86A4);
+  display:grid;place-items:center;font-size:9.5px;font-weight:700;color:#fff;
+}
+
+.b-outline{
+  flex:0 0 302px;width:302px;min-width:0;
+  display:flex;flex-direction:column;
+  background:#fff;border-right:1px solid #EDEEF2;
+}
+.b-otop{padding:15px 18px 10px;flex:0 0 auto;}
+.b-title{font-size:15px;font-weight:650;color:#16181D;letter-spacing:-.005em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.b-sub{margin-top:4px;font-size:10.5px;color:#A5A9B4;display:flex;align-items:center;gap:6px;}
+.b-sub i{width:4px;height:4px;border-radius:50%;background:#4F46E5;display:block;opacity:.55;}
+.b-otools{display:flex;gap:4px;padding:0 12px 8px;}
+.b-tb{
+  height:24px;padding:0 7px;border-radius:5px;
+  font-size:10.5px;color:#7C818E;display:inline-flex;align-items:center;gap:4px;
+  transition:background .12s ease;
+}
+.b-tb:hover{background:#F2F3F7;color:#3C4150;}
+.b-rows{
+  flex:1 1 auto;min-height:0;overflow-y:auto;
+  padding:2px 14px 12px;
+  scrollbar-width:none;
+  --ind:19px;--fs0:14px;--fs1:13.4px;--fs2:12.8px;--lh:1.66;
+}
+.b-rows::-webkit-scrollbar{display:none;}
+.v-b .ol-txt{padding-right:2px;}
+.v-b .ol-row[style*="--d:0"] .ol-txt{font-weight:600;font-size:14px;color:#16181D;padding-top:7px;}
+/* 层级导引线 */
+.v-b .ol-row::before{
+  content:"";position:absolute;left:calc(var(--d) * var(--ind) + 1px);top:0;bottom:0;
+  width:1px;background:#EFF0F4;
+}
+.v-b .ol-row[style*="--d:0"]::before{display:none;}
+.v-b .ol-row:hover{background:#FAFAFC;}
+.v-b .ol-row:hover::before{background:#E2E4EC;}
+
+.b-canvas{
+  flex:1 1 auto;min-width:0;position:relative;
+  background-color:#FBFBFD;
+  background-image:radial-gradient(#DCDEE8 1px,transparent 1px);
+  background-size:22px 22px;
+  display:flex;flex-direction:column;
+}
+.b-ctop{
+  flex:0 0 auto;height:40px;
+  display:flex;align-items:center;gap:10px;
+  padding:0 14px;
+  background:linear-gradient(180deg,rgba(251,251,253,.96),rgba(251,251,253,.72));
+  backdrop-filter:blur(3px);
+}
+.b-live{
+  font-size:10.5px;color:#4F46E5;display:inline-flex;align-items:center;gap:5px;
+  background:#EEEEFE;border-radius:20px;padding:3px 8px 3px 6px;font-weight:500;
+}
+.b-live i{width:5px;height:5px;border-radius:50%;background:#4F46E5;display:block;box-shadow:0 0 0 3px rgba(79,70,229,.14);}
+.b-density{margin-left:auto;display:flex;align-items:center;gap:5px;font-size:10px;color:#A3A7B3;}
+.b-density b{padding:3px 7px;border-radius:4px;font-weight:500;cursor:pointer;}
+.b-density b.on{background:#fff;color:#3C4150;box-shadow:0 1px 2px rgba(0,0,0,.07),0 0 0 .5px rgba(0,0,0,.04);}
+.b-maparea{flex:1 1 auto;min-height:0;position:relative;}
+.b-maparea svg{display:block;width:100%;height:100%;}
+.b-zoom{
+  position:absolute;left:14px;bottom:12px;
+  display:flex;align-items:center;gap:1px;
+  background:#fff;border-radius:7px;padding:2px;
+  box-shadow:0 1px 3px rgba(0,0,0,.08),0 0 0 .5px rgba(0,0,0,.05);
+  font-size:10px;color:#767B88;
+}
+.b-zoom b{width:22px;height:21px;display:grid;place-items:center;border-radius:4px;font-size:12px;cursor:pointer;}
+.b-zoom b:hover{background:#F4F5F8;}
+.b-zoom span{padding:0 5px;font-variant-numeric:tabular-nums;}
+
+/* B · 移动端 */
+.b-m{display:flex;flex-direction:column;height:100%;background:#fff;}
+.b-mv-head{
+  flex:0 0 auto;height:44px;display:flex;align-items:center;gap:8px;padding:0 10px;
+}
+.b-mv-head .back{width:30px;height:30px;display:grid;place-items:center;color:#5A5F6C;}
+.b-mseg{
+  flex:1 1 auto;display:flex;justify-content:center;
+}
+.b-mseg div{display:flex;background:#F2F3F7;border-radius:7px;padding:2px;}
+.b-mseg b{
+  font-size:11px;font-weight:500;color:#767B88;
+  padding:4.5px 11px;border-radius:5px;line-height:1;cursor:pointer;
+}
+.b-mseg b.on{background:#fff;color:#16181D;box-shadow:0 1px 2px rgba(0,0,0,.09);}
+.b-mbody{flex:1 1 auto;min-height:0;overflow-y:auto;padding:4px 18px 8px;scrollbar-width:none;}
+.b-mbody::-webkit-scrollbar{display:none;}
+.b-mbody h2{font-size:20px;font-weight:700;letter-spacing:-.01em;color:#16181D;line-height:1.35;margin-bottom:12px;}
+.b-mrows{--ind:18px;--fs0:14.4px;--fs1:13.6px;--fs2:13px;--lh:1.7;--bul:16px;}
+.v-b .b-mrows .ol-row::before{left:calc(var(--d) * var(--ind) + 1px);}
+.b-mbar{
+  flex:0 0 auto;height:46px;display:flex;align-items:center;gap:5px;
+  padding:0 10px;border-top:1px solid #EFF0F4;background:#FCFCFD;
+}
+.b-mbar b{
+  height:30px;min-width:30px;padding:0 8px;border-radius:7px;
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  font-size:10.5px;font-weight:500;color:#5A5F6C;background:#F2F3F7;
+}
+.b-mbar b.acc{background:#4F46E5;color:#fff;margin-left:auto;padding:0 11px;}
+
+/* B · 移动端列表 */
+.b-ml{display:flex;flex-direction:column;height:100%;background:#FBFBFD;}
+.b-ml-head{padding:8px 18px 12px;flex:0 0 auto;}
+.b-ml-head h1{font-size:22px;font-weight:700;letter-spacing:-.015em;color:#16181D;}
+.b-ml-head p{margin-top:4px;font-size:10.5px;color:#A5A9B4;}
+.b-ml-scroll{flex:1 1 auto;min-height:0;overflow:hidden;padding:0 10px;}
+.b-ml-item{
+  display:flex;align-items:center;gap:10px;
+  padding:11px 9px;border-radius:9px;cursor:pointer;
+}
+.b-ml-item:active{background:#F1F2F7;}
+.b-ml-item i{flex:0 0 auto;width:22px;height:22px;border-radius:6px;background:#EDEFF7;display:grid;place-items:center;}
+.b-ml-item b{display:block;font-size:13px;font-weight:500;color:#22242B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.b-ml-item em{display:block;font-style:normal;font-size:10px;color:#ADB1BC;margin-top:2px;}
+.b-ml-item .t{min-width:0;flex:1 1 auto;}
+
+/* ============================================================
+   8. variant C — 卡片空间
+   ============================================================ */
+.v-c .win-body{background:#FDFCFA;}
+.c-app{display:flex;flex-direction:column;width:100%;height:100%;}
+.c-top{
+  flex:0 0 auto;display:flex;align-items:center;gap:18px;
+  padding:20px 34px 14px;
+}
+.c-greet{font-size:21px;font-weight:700;letter-spacing:-.014em;color:#221F1A;flex:0 0 auto;}
+.c-search{
+  flex:0 1 300px;height:32px;border-radius:9px;
+  background:#fff;border:1px solid #EBE6DD;
+  display:flex;align-items:center;gap:7px;padding:0 10px;
+  font-size:12px;color:#B4ADA1;
+  box-shadow:0 1px 2px rgba(120,100,70,.04);
+}
+.c-right{margin-left:auto;display:flex;align-items:center;gap:12px;}
+.c-vt{display:flex;gap:1px;background:#F1ECE3;border-radius:7px;padding:2px;}
+.c-vt b{width:24px;height:20px;border-radius:5px;display:grid;place-items:center;color:#A79F92;cursor:pointer;}
+.c-vt b.on{background:#fff;color:#5C5446;box-shadow:0 1px 2px rgba(0,0,0,.07);}
+.c-ava{
+  width:26px;height:26px;border-radius:50%;
+  background:linear-gradient(135deg,#E3C9A8,#C29B72);
+  display:grid;place-items:center;font-size:9.5px;font-weight:700;color:#fff;
+}
+.c-body{flex:1 1 auto;min-height:0;overflow:hidden;padding:4px 34px 20px;}
+.c-sec{
+  font-size:11px;font-weight:600;letter-spacing:.06em;color:#A69E90;
+  text-transform:uppercase;margin-bottom:12px;
+  display:flex;align-items:center;gap:8px;
+}
+.c-sec span{margin-left:auto;font-size:10.5px;font-weight:400;letter-spacing:0;text-transform:none;color:#BFB7AA;}
+.c-grid{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:14px;
+}
+.c-card{
+  background:#fff;border-radius:13px;padding:0;
+  border:1px solid #EFE9DF;
+  box-shadow:0 1px 2px rgba(120,100,70,.05),0 6px 16px -12px rgba(120,100,70,.4);
+  overflow:hidden;cursor:pointer;
+  transition:transform .16s cubic-bezier(.2,.7,.3,1),box-shadow .16s ease;
+}
+.c-card:hover{
+  transform:translateY(-2px);
+  box-shadow:0 1px 2px rgba(120,100,70,.06),0 14px 26px -16px rgba(120,100,70,.5);
+}
+.c-cover{
+  height:74px;position:relative;overflow:hidden;
+  background:linear-gradient(135deg,var(--g1),var(--g2));
+}
+.c-cover::after{
+  content:"";position:absolute;inset:0;
+  background:
+    radial-gradient(70px 70px at 82% 12%, rgba(255,255,255,.55), transparent 70%),
+    radial-gradient(60px 60px at 14% 92%, rgba(255,255,255,.28), transparent 70%),
+    repeating-linear-gradient(115deg, rgba(255,255,255,.10) 0 1px, transparent 1px 9px);
+}
+.c-cover b{
+  position:absolute;left:10px;bottom:8px;z-index:2;
+  font-size:9px;font-weight:600;letter-spacing:.02em;
+  color:#3E3628;background:rgba(255,255,255,.68);
+  padding:2px 6px;border-radius:4px;line-height:1.3;
+}
+.c-cbody{padding:10px 12px 11px;}
+.c-ct{font-size:12.8px;font-weight:600;color:#221F1A;line-height:1.45;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.c-cd{margin-top:5px;font-size:10.5px;color:#A79F92;line-height:1.55;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.c-cf{
+  margin-top:9px;padding-top:8px;border-top:1px solid #F4EFE7;
+  display:flex;align-items:center;gap:6px;font-size:9.5px;color:#B6AE9F;
+}
+.c-cf i{width:2.5px;height:2.5px;border-radius:50%;background:#D8D0C2;display:block;}
+.c-new{
+  border:1.5px dashed #E2DACB;border-radius:13px;
+  display:grid;place-items:center;gap:0;
+  background:rgba(255,255,255,.45);
+  cursor:pointer;transition:border-color .16s ease,background .16s ease;
+}
+.c-new:hover{border-color:#CDBFA8;background:#fff;}
+.c-new-in{display:flex;flex-direction:column;align-items:center;gap:8px;color:#B3A996;}
+.c-new-in span{font-size:11.5px;font-weight:500;}
+.c-new-in i{
+  width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
+  background:#fff;border:1px solid #EAE2D4;color:#A79B86;
+}
+
+.c-cf span:last-child{margin-left:auto;}
+
+/* C · 打开文档 */
+.c-doc{
+  position:absolute;inset:0;z-index:10;
+  background:#FDFCFA;
+  display:flex;flex-direction:column;
+  animation:cIn .22s ease both;
+}
+@keyframes cIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+.c-dtop{
+  flex:0 0 auto;height:52px;display:flex;align-items:center;gap:10px;padding:0 22px;
+}
+.c-back{
+  height:27px;padding:0 10px;border-radius:7px;font-size:11.5px;color:#6E6658;
+  display:inline-flex;align-items:center;gap:5px;background:#fff;border:1px solid #EBE6DD;
+}
+.c-back:hover{border-color:#DCD4C6;}
+.c-dtop .grow{flex:1 1 auto;}
+.c-dtop .act{
+  height:27px;padding:0 10px;border-radius:7px;font-size:11.5px;color:#6E6658;
+  display:inline-flex;align-items:center;gap:5px;
+}
+.c-dtop .act:hover{background:#F4F0E8;}
+.c-dtop .act.on{background:#221F1A;color:#FDFCFA;}
+.c-dbody{flex:1 1 auto;min-height:0;overflow-y:auto;padding:18px 0 24px;scrollbar-width:none;}
+.c-dbody::-webkit-scrollbar{display:none;}
+.c-dinner{max-width:620px;margin:0 auto;padding:0 40px;}
+.c-dinner h1{font-size:29px;font-weight:700;letter-spacing:-.02em;line-height:1.3;color:#1E1B16;}
+.c-dmeta{margin-top:10px;font-size:11px;color:#B4ADA1;display:flex;gap:7px;align-items:center;}
+.c-dmeta i{width:3px;height:3px;border-radius:50%;background:#DCD4C6;display:block;}
+.c-dol{margin-top:26px;--ind:26px;--fs0:16px;--fs1:15px;--fs2:14.2px;--lh:1.92;--bul:20px;}
+.v-c .ol-dot{background:#D2C9B9;}
+.v-c .ol-txt{color:#3A342B;}
+.v-c .ol-row[style*="--d:0"] .ol-txt{color:#1E1B16;font-weight:600;}
+
+/* C · 移动端 */
+.c-m{display:flex;flex-direction:column;height:100%;background:#FDFCFA;}
+.c-mhead{
+  flex:0 0 auto;display:flex;align-items:flex-end;justify-content:space-between;
+  padding:8px 18px 12px;
+}
+.c-mhead h1{font-size:23px;font-weight:700;letter-spacing:-.015em;color:#221F1A;}
+.c-mhead p{margin-top:3px;font-size:10.5px;color:#B0A797;}
+.c-mgrid{
+  flex:1 1 auto;min-height:0;overflow:hidden;
+  padding:0 16px;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start;
+}
+.c-mcard{background:#fff;border-radius:11px;border:1px solid #EFE9DF;overflow:hidden;}
+.c-mcover{height:56px;position:relative;background:linear-gradient(135deg,var(--g1),var(--g2));}
+.c-mcover::after{
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(50px 50px at 80% 15%, rgba(255,255,255,.5), transparent 70%);
+}
+.c-mcard b{
+  display:block;padding:8px 9px 0;font-size:11.5px;font-weight:600;color:#221F1A;line-height:1.4;
+  min-height:2.8em;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.c-mcard em{
+  display:block;padding:5px 9px 9px;font-style:normal;font-size:9px;color:#B6AE9F;
+}
+.c-mfab{
+  position:absolute;left:50%;transform:translateX(-50%);bottom:26px;
+  height:42px;padding:0 20px;border-radius:21px;
+  background:#221F1A;color:#FDFCFA;
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:12.5px;font-weight:500;
+  box-shadow:0 6px 18px -4px rgba(34,31,26,.42);
+}
+.c-mdoc{display:flex;flex-direction:column;height:100%;background:#FDFCFA;}
+.c-mdhead{
+  flex:0 0 auto;height:44px;display:flex;align-items:center;gap:8px;padding:0 8px;
+}
+.c-mdhead .back{width:30px;height:30px;display:grid;place-items:center;color:#6E6658;}
+.c-mdhead .act{
+  margin-left:auto;height:26px;padding:0 9px;border-radius:6px;
+  font-size:10.5px;color:#6E6658;background:#F4F0E8;
+}
+.c-mdbody{flex:1 1 auto;min-height:0;overflow-y:auto;padding:2px 22px 30px;scrollbar-width:none;}
+.c-mdbody::-webkit-scrollbar{display:none;}
+.c-mdbody h2{font-size:21px;font-weight:700;letter-spacing:-.012em;line-height:1.32;color:#1E1B16;margin-bottom:14px;}
+.c-mdol{--ind:20px;--fs0:15px;--fs1:14.2px;--fs2:13.4px;--lh:1.86;--bul:17px;}
+
+/* ============================================================
+   9. 底部切换条（原型专属，明显不属于设计）
+   ============================================================ */
+.switcher{
+  position:fixed;left:50%;bottom:20px;transform:translateX(-50%);
+  z-index:100;
+  display:flex;align-items:center;gap:2px;
+  background:#15161A;
+  border-radius:999px;
+  padding:5px 7px;
+  box-shadow:0 10px 30px -8px rgba(10,11,14,.5),0 2px 6px rgba(10,11,14,.28),inset 0 0 0 1px rgba(255,255,255,.07);
+  user-select:none;
+}
+.sw-arrow{
+  width:30px;height:30px;border-radius:50%;
+  display:grid;place-items:center;
+  color:#9A9DA7;font-size:15px;line-height:1;
+  transition:background .14s ease,color .14s ease;
+}
+.sw-arrow:hover{background:rgba(255,255,255,.10);color:#fff;}
+.sw-label{
+  display:flex;align-items:center;gap:8px;
+  padding:0 12px;min-width:186px;justify-content:center;
+}
+.sw-key{
+  display:inline-grid;place-items:center;
+  width:19px;height:19px;border-radius:5px;
+  background:rgba(255,255,255,.13);color:#fff;
+  font-size:10.5px;font-weight:700;letter-spacing:.02em;flex:0 0 auto;
+}
+.sw-name{font-size:12.5px;font-weight:500;color:#F2F3F5;white-space:nowrap;}
+.sw-dots{display:flex;gap:5px;align-items:center;padding:0 9px 0 4px;}
+.sw-dots i{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.24);display:block;transition:background .16s ease,width .16s ease;}
+.sw-dots i.on{background:#fff;width:12px;border-radius:2px;}
+.sw-hint{
+  position:fixed;left:50%;bottom:66px;transform:translateX(-50%);
+  font-size:10.5px;color:#7E828C;letter-spacing:.01em;z-index:99;
+  white-space:nowrap;
+}
+.sw-hint kbd{
+  font:inherit;font-size:10px;background:rgba(255,255,255,.7);
+  border:1px solid #DCDEE3;border-radius:4px;padding:1px 4px;color:#6E7078;
+}
+
+@media (max-width:820px){
+  .board-head{padding:12px 14px 8px;flex-wrap:wrap;gap:8px;}
+  .bh-desc{display:none;}
+  .stage-wrap{padding:8px 12px 90px;}
+  .sw-hint{display:none;}
+}
+@media (max-width:620px){
+  .bh-title{display:none;}
+  .bh-left{gap:0;flex:0 1 auto;overflow:hidden;}
+  .bh-dev b{padding:5px 9px;font-size:11px;}
+  .bh-tag{padding:2px 6px;font-size:9px;}
+  .board-head{padding:10px 12px 6px;}
+}
+</style>
+</head>
+<body>
+<div class="board">
+  <header class="board-head">
+    <div class="bh-left">
+      <span class="bh-tag">原型</span>
+      <span class="bh-title">幕布 App · PC 与移动端</span>
+      <span class="bh-desc" id="bhDesc"></span>
+    </div>
+    <div class="bh-right">
+      <div class="bh-dev" id="devSeg">
+        <b data-dev="all" class="on">全部</b>
+        <b data-dev="pc">PC</b>
+        <b data-dev="m">移动</b>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage-wrap">
+    <div class="stage-holder" id="holder"><div class="stage" id="stage"></div></div>
+  </main>
+
+  <div class="sw-hint">方向键 <kbd>←</kbd> <kbd>→</kbd> 切换方向</div>
+  <nav class="switcher">
+    <button class="sw-arrow" data-act="prev" aria-label="上一个">‹</button>
+    <div class="sw-label">
+      <span class="sw-key" id="swKey">A</span>
+      <span class="sw-name" id="swName"></span>
+    </div>
+    <button class="sw-arrow" data-act="next" aria-label="下一个">›</button>
+    <div class="sw-dots" id="swDots"></div>
+  </nav>
+</div>
+
+<script>
+/* ============================================================
+   数据
+   ============================================================ */
+const DOCS = [
+  { id:'d1', title:'2026 产品规划', meta:'42 个主题', time:'3 分钟前', sum:'把明年的产品节奏先摊开，再收敛到三条主线。', g:0 },
+  { id:'d2', title:'周会纪要 11.30', meta:'18 个主题', time:'今天 18:40', sum:'设计系统、导图同屏、灰度节奏与三个风险项。', g:1 },
+  { id:'d3', title:'读书笔记 · 思考，快与慢', meta:'96 个主题', time:'昨天', sum:'系统一与系统二，以及它们如何骗过我们。', g:2 },
+  { id:'d4', title:'英语角活动清单', meta:'12 个主题', time:'2 天前', sum:'双英语角的主题池与主持人排班。', g:3 },
+  { id:'d5', title:'Q4 复盘', meta:'27 个主题', time:'上周', sum:'做对的、做错的、下次不再做的。', g:4 },
+  { id:'d6', title:'知识库 12 天打卡', meta:'60 个主题', time:'上周', sum:'12 天的输入、加工、输出记录。', g:5 },
+];
+
+const OUTLINE = [
+  { t:'产品设计', c:[
+    { t:'设计系统重构', c:[
+      { t:'统一组件库 v3' },
+      { t:'设计令牌：色彩 / 间距 / 圆角' },
+    ]},
+    { t:'交互原型：大纲与导图同屏' },
+    { t:'可用性测试 · 8 位用户', done:true },
+  ]},
+  { t:'技术架构', c:[
+    { t:'前端性能', c:[
+      { t:'首屏 < 1s' },
+      { t:'包体拆分与预加载' },
+    ]},
+    { t:'数据同步', c:[ { t:'冲突合并策略' } ]},
+  ]},
+  { t:'团队建设', c:[
+    { t:'招聘 · 前端 2 人' },
+    { t:'双周内部分享' },
+  ]},
+  { t:'增长', c:[
+    { t:'内容运营' },
+    { t:'渠道投放' },
+  ]},
+];
+
+const FOLDERS = [
+  { n:'工作', c:2, g1:'#C9D3F0', g2:'#9FB0DE' },
+  { n:'学习', c:6, g1:'#D9E8D2', g2:'#AECB9F' },
+  { n:'生活', c:1, g1:'#F2DFC6', g2:'#DCBE95' },
+];
+
+const COVERS = [
+  ['#FFD3A8','#FF9E5E'],
+  ['#C2D8FF','#7FA8F5'],
+  ['#CFE6CB','#93C48A'],
+  ['#F3D3E2','#DE9FBF'],
+  ['#DCD6F7','#B0A4EE'],
+  ['#EDE3D0','#D2BE99'],
+];
+
+const VARIANTS = {
+  A: { name:'原味复刻', desc:'贴住幕布原本的样子：黑白灰、细线、左列表 / 中大纲 / 右上导图，几乎不做修饰。' },
+  B: { name:'同屏双视', desc:'大纲与导图左右同屏实时联动；移动端直达编辑，键盘上方给一条层级操作条。' },
+  C: { name:'卡片空间', desc:'文档变成带封面的卡片；编辑器退成居中窄栏，移动端取消底部 Tab，只留内容。' },
+};
+const ORDER = ['A','B','C'];
+
+/* ============================================================
+   状态
+   ============================================================ */
+const state = {
+  variant:'A',
+  dev:'all',
+  pcMode:'outline',
+  doc:'d1',
+  collapsed:new Set(),
+  mView:'list',        // list | doc
+  mMode:'outline',     // outline | map
+  mTab:'docs',
+};
+
+/* ============================================================
+   小工具
+   ============================================================ */
+const el = (s, root=document) => root.querySelector(s);
+
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function textWidth(str, fs){
+  let w = 0;
+  for (const ch of str){
+    if (/[\u3000-\u9fff\uff00-\uffef]/.test(ch)) w += fs;
+    else if (ch === ' ') w += fs * 0.32;
+    else w += fs * 0.56;
+  }
+  return w;
+}
+
+/* 幕布式 M 标 */
+function logoM(size, color){
+  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" aria-hidden="true">'
+    + '<path d="M4.4 18.4V5.9l7.6 7.3 7.6-7.3v12.5" stroke="'+color+'" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>'
+    + '</svg>';
+}
+
+/* 图标 */
+const I = {
+  doc: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M4 2.2h5l3 3v8.6H4z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M9 2.4v3h3" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+  docL: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M4 2.2h5l3 3v8.6H4z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M9 2.4v3h3" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+  search: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.2" stroke="currentColor" stroke-width="1.35"/><path d="M10.3 10.3L13.5 13.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>',
+  searchS: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.2" stroke="currentColor" stroke-width="1.4"/><path d="M10.3 10.3L13.5 13.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
+  more: '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="13" cy="8" r="1.3"/></svg>',
+  moreS: '<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.35"/><circle cx="8" cy="8" r="1.35"/><circle cx="13" cy="8" r="1.35"/></svg>',
+  share: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 10.5V2.6M8 2.6L5.6 5M8 2.6L10.4 5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.2 8.6v4.4a1 1 0 001 1h7.6a1 1 0 001-1V8.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+  map: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><rect x="1.8" y="6.4" width="3.4" height="3.2" rx="1" stroke="currentColor" stroke-width="1.2"/><rect x="10.8" y="1.8" width="3.4" height="3.2" rx="1" stroke="currentColor" stroke-width="1.2"/><rect x="10.8" y="11" width="3.4" height="3.2" rx="1" stroke="currentColor" stroke-width="1.2"/><path d="M5.2 8h2.4v-5h3.2M7.6 8v4.6h3.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+  outline: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><circle cx="3.2" cy="4" r="1.1" fill="currentColor"/><circle cx="3.2" cy="8" r="1.1" fill="currentColor"/><circle cx="3.2" cy="12" r="1.1" fill="currentColor"/><path d="M6 4h7M6 8h7M6 12h7" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+  back: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M9.6 3.6L5.2 8l4.4 4.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  plus: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  docTab: '<svg width="17" height="17" viewBox="0 0 18 18" fill="none"><path d="M4.5 2.6h5.6l3.4 3.4v9H4.5z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M10 2.8v3.2h3.2" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/></svg>',
+  boltTab: '<svg width="17" height="17" viewBox="0 0 18 18" fill="none"><path d="M10.2 1.8L4.4 10h3.6l-.6 6.2L13.6 8H10z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
+  meTab: '<svg width="17" height="17" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="6.2" r="3" stroke="currentColor" stroke-width="1.35"/><path d="M3.4 15.4c.5-3 2.8-4.6 5.6-4.6s5.1 1.6 5.6 4.6" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>',
+  grid: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.3"/><rect x="9" y="2" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.3"/><rect x="2" y="9" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.3"/><rect x="9" y="9" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.3"/></svg>',
+  list: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M5 3.6h9M5 8h9M5 12.4h9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="2.2" cy="3.6" r="1" fill="currentColor"/><circle cx="2.2" cy="8" r="1" fill="currentColor"/><circle cx="2.2" cy="12.4" r="1" fill="currentColor"/></svg>',
+  home: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 7.4l5-4.2 5 4.2V13a.8.8 0 01-.8.8H9.6V9.6H6.4v4.2H3.8A.8.8 0 013 13z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>',
+  star: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 2.4l1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 11.1l-3.4 1.8.7-3.8L2.5 6.4l3.8-.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+  sync: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M13 6.2A5.2 5.2 0 004 4.4M3 9.8A5.2 5.2 0 0012 11.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M13 3v3.2h-3.2M3 13V9.8h3.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  wand: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M3 13l7-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M10.6 2.2l.8 1.8 1.8.8-1.8.8-.8 1.8-.8-1.8-1.8-.8 1.8-.8z" stroke="currentColor" stroke-width="1.15" stroke-linejoin="round"/></svg>',
+};
+
+/* 状态栏里的信号 / WiFi / 电池 */
+const STATUS_ICONS = '<svg width="17" height="11" viewBox="0 0 17 11" fill="#111"><rect x="0" y="7.2" width="3" height="3.8" rx=".8"/><rect x="4.4" y="5.2" width="3" height="5.8" rx=".8"/><rect x="8.8" y="2.8" width="3" height="8.2" rx=".8"/><rect x="13.2" y="0" width="3" height="11" rx=".8"/></svg>'
+  + '<svg width="15" height="11" viewBox="0 0 15 11" fill="none" style="margin-left:1px"><path d="M7.5 9.9l1.9-2.3a2.9 2.9 0 00-3.8 0z" fill="#111"/><path d="M3.2 5.1a6.6 6.6 0 018.6 0" stroke="#111" stroke-width="1.5" stroke-linecap="round"/><path d="M1 2.4a10 10 0 0113 0" stroke="#111" stroke-width="1.5" stroke-linecap="round" opacity=".95"/></svg>'
+  + '<svg width="24" height="11" viewBox="0 0 24 11" fill="none" style="margin-left:2px"><rect x=".6" y=".6" width="19.4" height="9.8" rx="2.6" stroke="#111" stroke-opacity=".38" stroke-width="1"/><rect x="2.2" y="2.2" width="14.6" height="6.6" rx="1.6" fill="#111"/><path d="M21.4 3.9v3.2c.9-.3 1.4-.9 1.4-1.6s-.5-1.3-1.4-1.6z" fill="#111" fill-opacity=".45"/></svg>';
+
+/* ============================================================
+   大纲渲染
+   ============================================================ */
+let keySeq = 0;
+function olRows(nodes, depth, path){
+  let out = '';
+  nodes.forEach((n, i) => {
+    const k = path ? path + '.' + i : String(i);
+    const has = !!(n.c && n.c.length);
+    const folded = state.collapsed.has(k);
+    const style = '--d:' + depth;
+    out += '<div class="ol-row' + (n.done ? ' is-done' : '') + (folded ? ' is-folded' : '')
+      + '" style="' + style + '">'
+      + '<span class="ol-txt">'
+      + '<span class="ol-bul"' + (has ? ' data-act="fold" data-k="' + k + '"' : '') + '>'
+      + '<i class="ol-dot"></i>' + (has ? '<i class="ol-tri"></i>' : '')
+      + '</span>' + esc(n.t)
+      + '</span>'
+      + '</div>';
+    if (has && !folded) out += olRows(n.c, depth + 1, k);
+  });
+  return out;
+}
+
+/* ============================================================
+   思维导图 SVG
+   ============================================================ */
+function mindmap(nodes, box, theme){
+  const NODE_H = 31, PADX = 14, GAP = 41;
+  const XS = [0, 176, 344, 494, 630];
+  const FS = [14.5, 13, 12.8, 12.5, 12.5];
+  const xOf = (d) => (XS[d] !== undefined ? XS[d] : d * 150);
+  const fOf = (d) => (FS[d] !== undefined ? FS[d] : 12.5);
+  let leafY = 0;
+  const all = [];
+
+  function lay(n, depth){
+    const o = { t:n.t, depth, kids:[] };
+    o.w = textWidth(n.t, fOf(depth)) + PADX * 2;
+    o.x = xOf(depth);
+    if (n.c && n.c.length){
+      o.kids = n.c.map(c => lay(c, depth + 1));
+      o.y = (o.kids[0].y + o.kids[o.kids.length - 1].y) / 2;
+    } else {
+      o.y = leafY;
+      leafY += GAP;
+    }
+    all.push(o);
+    return o;
+  }
+  const root = lay(nodes[0], 0);
+
+  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+  all.forEach(o => {
+    minX = Math.min(minX, o.x);              maxX = Math.max(maxX, o.x + o.w);
+    minY = Math.min(minY, o.y - NODE_H/2);   maxY = Math.max(maxY, o.y + NODE_H/2);
+  });
+  const ox = (box.w - (maxX - minX)) / 2 - minX;
+  const oy = (box.h - (maxY - minY)) / 2 - minY;
+
+  let paths = '', rects = '';
+
+  all.forEach(o => {
+    o.kids.forEach(c => {
+      const x1 = o.x + o.w + ox, y1 = o.y + oy;
+      const x2 = c.x + ox,        y2 = c.y + oy;
+      const mx = x1 + (x2 - x1) * 0.52;
+      paths += '<path d="M' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' C ' + mx.toFixed(1) + ' ' + y1.toFixed(1)
+        + ', ' + mx.toFixed(1) + ' ' + y2.toFixed(1) + ', ' + x2.toFixed(1) + ' ' + y2.toFixed(1)
+        + '" fill="none" stroke="' + theme.line + '" stroke-width="1.5" stroke-linecap="round"/>';
+    });
+  });
+
+  all.forEach(o => {
+    const x = o.x + ox, y = o.y + oy - NODE_H/2;
+    let fill = theme.n2Fill, stroke = theme.n2Stroke, txt = theme.n2Text, weight = 400;
+    if (o.depth === 0){ fill = theme.n0Fill; stroke = 'none'; txt = theme.n0Text; weight = 600; }
+    else if (o.depth === 1){ fill = theme.n1Fill; stroke = theme.n1Stroke; txt = theme.n1Text; weight = 500; }
+    const h = o.depth === 0 ? 35 : NODE_H;
+    const yy = o.depth === 0 ? o.y + oy - h/2 : y;
+    rects += '<rect x="' + x.toFixed(1) + '" y="' + yy.toFixed(1) + '" width="' + o.w.toFixed(1) + '" height="' + h
+      + '" rx="' + (o.depth === 0 ? 10 : 8) + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1"/>';
+    rects += '<text x="' + (x + o.w/2).toFixed(1) + '" y="' + (yy + h/2).toFixed(1) + '" text-anchor="middle" dominant-baseline="central"'
+      + ' font-size="' + fOf(o.depth) + '" font-weight="' + weight + '" fill="' + txt + '">'
+      + esc(o.t) + '</text>';
+  });
+
+  return '<svg viewBox="0 0 ' + box.w + ' ' + box.h + '" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">'
+    + paths + rects + '</svg>';
+}
+
+const MAP_TREE = [{ t:'2026 产品规划', c: OUTLINE.map(o => ({ t:o.t, c:o.c })) }];
+
+/* ============================================================
+   道具壳
+   ============================================================ */
+function winShell(inner, label){
+  return '<div class="win">'
+    + '<div class="win-bar">'
+    +   '<div class="lights"><i></i><i></i><i></i></div>'
+    +   '<div class="win-title">' + (label || '幕布') + '</div>'
+    +   '<div class="win-bar-right"><span class="win-sync"><i></i>已同步</span></div>'
+    + '</div>'
+    + '<div class="win-body">' + inner + '</div>'
+    + '</div>';
+}
+
+function phoneShell(inner){
+  return '<div class="phone"><div class="ph-screen">'
+    + '<div class="ph-status"><span class="ph-time">20:16</span><span class="ph-sig">' + STATUS_ICONS + '</span></div>'
+    + '<div class="island"></div>'
+    + '<div class="ph-content">' + inner + '</div>'
+    + '<div class="ph-home"></div>'
+    + '</div></div>';
+}
+
+/* ============================================================
+   variant A
+   ============================================================ */
+function pcA(){
+  const cur = DOCS.find(d => d.id === state.doc) || DOCS[0];
+  const editing = state.pcMode === 'outline';
+
+  const side = '<aside class="a-side">'
+    + '<div class="a-side-top">'
+    +   '<span class="a-brand">' + logoM(20, '#1B1B1D') + '</span>'
+    +   '<button class="a-new"><span class="plus">+</span>新建</button>'
+    +   '<button class="a-icon">' + I.search + '</button>'
+    + '</div>'
+    + '<div class="a-side-scroll">'
+    +   '<div class="a-group">快速访问</div>'
+    +   DOCS.slice(0, 2).map(d => '<div class="a-doc' + (d.id === state.doc ? ' on' : '') + '" data-act="doc" data-d="' + d.id + '">'
+        + I.doc + '<span>' + esc(d.title) + '</span></div>').join('')
+    +   '<div class="a-group">我的文件夹</div>'
+    +   FOLDERS.map(f => '<div class="a-fold"><i class="caret"></i>' + esc(f.n) + '<em>' + f.c + '</em></div>').join('')
+    +   '<div class="a-group">最近编辑</div>'
+    +   DOCS.slice(2).map(d => '<div class="a-doc' + (d.id === state.doc ? ' on' : '') + '" data-act="doc" data-d="' + d.id + '">'
+        + I.doc + '<span>' + esc(d.title) + '</span></div>').join('')
+    + '</div>'
+    + '<div class="a-user"><span class="a-ava">榛</span><span class="a-uname">榛佑</span><span class="a-uplan">免费版</span></div>'
+    + '</aside>';
+
+  const body = editing
+    ? '<div class="a-editor"><div class="a-inner">'
+      + '<h1 class="a-h1">' + esc(cur.title) + '</h1>'
+      + '<div class="a-meta"><span>编辑于 ' + esc(cur.time) + '</span><i></i><span>' + esc(cur.meta) + '</span><i></i><span>自动保存</span></div>'
+      + '<div class="ol a-ol">' + olRows(OUTLINE, 0, '') + '</div>'
+      + '</div></div>'
+    : '<div class="a-map-wrap">' + mindmap(MAP_TREE, { w: 846, h: 612 }, {
+        line:'#D7D8DE', n0Fill:'#1B1B1D', n0Text:'#FFFFFF',
+        n1Fill:'#F4F5F8', n1Stroke:'#E3E4EA', n1Text:'#1D1E23',
+        n2Fill:'#FFFFFF', n2Stroke:'#E7E7EC', n2Text:'#4A4B53'
+      })
+      + '<div class="a-map-ctrl"><b>−</b><b style="width:36px;font-size:10px;color:#9A9CA4">100%</b><b>+</b></div>'
+      + '</div>';
+
+  return '<div class="a-app">' + side
+    + '<section class="a-main">'
+    + '<div class="a-toolbar">'
+    +   '<div class="a-crumb">我的文档 <span style="opacity:.5">/</span> <b>' + esc(cur.title) + '</b></div>'
+    +   '<div class="a-tools">'
+    +     '<div class="a-seg">'
+    +       '<b class="' + (editing ? 'on' : '') + '" data-act="pcmode" data-m="outline">' + I.outline + '大纲</b>'
+    +       '<b class="' + (!editing ? 'on' : '') + '" data-act="pcmode" data-m="map">' + I.map + '思维导图</b>'
+    +     '</div>'
+    +     '<button class="a-btn">' + I.share + '分享</button>'
+    +     '<button class="a-btn">' + I.more + '</button>'
+    +   '</div>'
+    + '</div>'
+    + body
+    + '</section></div>';
+}
+
+function mA(){
+  if (state.mView === 'doc') return mA_doc();
+
+  const rows = DOCS.slice(0, 5).map(d => '<div class="a-m-doc" data-act="mopen">'
+    + '<span class="a-m-ic">' + I.docL + '</span>'
+    + '<span class="a-m-txt"><b>' + esc(d.title) + '</b><em>' + esc(d.time) + ' · ' + esc(d.meta) + '</em></span>'
+    + '</div>').join('') + '<div class="a-m-more-row">查看全部 12 篇 <span>›</span></div>';
+
+  const folders = FOLDERS.map(f => '<div class="a-m-fl">'
+    + '<i style="background:linear-gradient(135deg,' + f.g1 + ',' + f.g2 + ')"></i>'
+    + '<b>' + esc(f.n) + '</b><em>' + f.c + ' 篇</em></div>').join('');
+
+  return '<div class="a-m">'
+    + '<div class="a-m-head"><h1>文档</h1><div class="a-m-acts">' + I.search + I.more + '</div></div>'
+    + '<div class="a-m-tip"><i></i>共 12 篇 · 刚刚同步</div>'
+    + '<div class="a-m-scroll">'
+    +   '<div class="a-m-sec">文件夹</div>'
+    +   '<div class="a-m-folders">' + folders + '</div>'
+    +   '<div class="a-m-sec">最近</div>'
+    +   rows
+    + '</div>'
+    + '<div class="a-m-fab" data-act="mnew">+</div>'
+    + '<nav class="a-m-tab">'
+    +   '<div class="' + (state.mTab === 'docs' ? 'on' : '') + '" data-act="mtab" data-t="docs">' + I.docTab + '<span>文档</span></div>'
+    +   '<div class="' + (state.mTab === 'flow' ? 'on' : '') + '" data-act="mtab" data-t="flow">' + I.boltTab + '<span>捷径</span></div>'
+    +   '<div class="' + (state.mTab === 'me' ? 'on' : '') + '" data-act="mtab" data-t="me">' + I.meTab + '<span>个人</span></div>'
+    + '</nav>'
+    + '</div>';
+}
+
+function mA_doc(){
+  const cur = DOCS.find(d => d.id === state.doc) || DOCS[0];
+  const isMap = state.mMode === 'map';
+  const body = isMap
+    ? '<div style="flex:1 1 auto;min-height:0;position:relative;background:#FCFCFD">'
+      + mindmap(MAP_TREE, { w: 258, h: 430 }, {
+          line:'#D7D8DE', n0Fill:'#1B1B1D', n0Text:'#FFFFFF',
+          n1Fill:'#F1F2F6', n1Stroke:'#E3E4EA', n1Text:'#1D1E23',
+          n2Fill:'#FFFFFF', n2Stroke:'#EAEAEE', n2Text:'#54555D'
+        })
+      + '<div style="position:absolute;left:12px;bottom:12px;display:flex;gap:6px">'
+      +   '<span style="background:#fff;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.1);padding:5px 8px;font-size:10px;color:#7C7D85;display:inline-flex;align-items:center;gap:4px">' + I.wand + '主题</span>'
+      +   '<span style="background:#1B1B1D;color:#fff;border-radius:6px;padding:5px 8px;font-size:10px;display:inline-flex;align-items:center;gap:3px">' + I.plus + '节点</span>'
+      + '</div></div>'
+    : '<div class="a-mv-body"><h2>' + esc(cur.title) + '</h2><div class="ol" style="--ind:19px;--fs0:14.6px;--fs1:13.8px;--fs2:13.2px;--lh:1.72;--bul:17px">'
+      + olRows(OUTLINE, 0, '') + '</div></div>'
+      + '<div class="a-mv-bar"><b data-act="mfold">→| 子级</b><b data-act="mfold">|← 升级</b><b data-act="mfold">↑</b><b data-act="mfold">↓</b><b class="hi" data-act="madd">+ 主题</b></div>';
+
+  return '<div class="a-mv">'
+    + '<div class="a-mv-head">'
+    +   '<button class="back" data-act="mback">' + I.back + '</button>'
+    +   '<span class="grow"></span>'
+    +   '<button class="act' + (isMap ? ' on' : '') + '" data-act="mmode" data-m="map">' + I.map + '导图</button>'
+    +   '<button class="act" style="background:none">' + I.more + '</button>'
+    + '</div>'
+    + body
+    + '</div>';
+}
+
+/* ============================================================
+   variant B
+   ============================================================ */
+function pcB(){
+  return '<div class="b-app">'
+    + '<div class="b-rail">'
+    +   '<span class="b-logo">' + logoM(20, '#1B1B1D') + '</span>'
+    +   '<button class="b-rb on">' + I.outline + '</button>'
+    +   '<button class="b-rb">' + I.search + '</button>'
+    +   '<button class="b-rb">' + I.map + '</button>'
+    +   '<button class="b-rb">' + I.star + '</button>'
+    +   '<div class="b-rail-foot"><span class="b-ava2">榛</span></div>'
+    + '</div>'
+    + '<div class="b-outline">'
+    +   '<div class="b-otop"><div class="b-title">2026 产品规划</div>'
+    +     '<div class="b-sub"><i></i>42 个主题 · 刚刚保存</div></div>'
+    +   '<div class="b-otools">'
+    +     '<button class="b-tb">' + I.plus + '主题</button>'
+    +     '<button class="b-tb">' + I.outline + '降级</button>'
+    +     '<button class="b-tb">' + I.more + '</button>'
+    +   '</div>'
+    +   '<div class="ol b-rows">' + olRows(OUTLINE, 0, '') + '</div>'
+    + '</div>'
+    + '<div class="b-canvas">'
+    +   '<div class="b-ctop">'
+    +     '<span class="b-live"><i></i>实时联动</span>'
+    +     '<span style="font-size:10.5px;color:#A3A7B3">改动大纲，导图跟着长</span>'
+    +     '<div class="b-density"><span>密度</span><b>紧凑</b><b class="on">标准</b></div>'
+    +   '</div>'
+    +   '<div class="b-maparea">'
+    +     mindmap(MAP_TREE, { w: 742, h: 560 }, {
+            line:'#C8CCDD', n0Fill:'#1B1D24', n0Text:'#FFFFFF',
+            n1Fill:'#F2F3FF', n1Stroke:'#D8DBF8', n1Text:'#2A2E45',
+            n2Fill:'#FFFFFF', n2Stroke:'#E6E8F2', n2Text:'#4C5163'
+          })
+    +     '<div class="b-zoom"><b>−</b><span>100%</span><b>+</b></div>'
+    +   '</div>'
+    + '</div>'
+    + '</div>';
+}
+
+function mB(){
+  if (state.mView === 'doc') return mB_doc();
+
+  return '<div class="b-ml">'
+    + '<div class="b-ml-head" style="padding-top:10px"><h1>文档</h1>'
+    +   '<p>12 篇 · 与 PC 实时同步</p></div>'
+    + '<div class="b-ml-scroll">'
+    + DOCS.map(d => '<div class="b-ml-item" data-act="mopen">'
+      + '<i>' + I.doc + '</i>'
+      + '<span class="t"><b>' + esc(d.title) + '</b><em>' + esc(d.time) + ' · ' + esc(d.meta) + '</em></span>'
+      + '</div>').join('')
+    + '</div>'
+    + '<div style="position:absolute;right:16px;bottom:16px;width:46px;height:46px;border-radius:14px;background:#4F46E5;display:grid;place-items:center;color:#fff;box-shadow:0 8px 18px -6px rgba(79,70,229,.6)" data-act="mnew">'
+    +   I.plus + '</div>'
+    + '</div>';
+}
+
+function mB_doc(){
+  const isMap = state.mMode === 'map';
+  const body = isMap
+    ? '<div style="flex:1 1 auto;min-height:0;position:relative;background-color:#FBFBFD;background-image:radial-gradient(#DCDEE8 1px,transparent 1px);background-size:20px 20px">'
+      + mindmap(MAP_TREE, { w: 258, h: 428 }, {
+          line:'#C8CCDD', n0Fill:'#1B1D24', n0Text:'#FFFFFF',
+          n1Fill:'#F2F3FF', n1Stroke:'#D8DBF8', n1Text:'#2A2E45',
+          n2Fill:'#FFFFFF', n2Stroke:'#E6E8F2', n2Text:'#4C5163'
+        })
+      + '<div style="position:absolute;left:12px;bottom:12px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.14);display:grid;place-items:center;color:#4F46E5">' + I.wand + '</div>'
+      + '<div style="position:absolute;right:12px;bottom:12px;width:26px;height:26px;border-radius:50%;background:#4F46E5;box-shadow:0 1px 6px rgba(79,70,229,.5);display:grid;place-items:center;color:#fff">' + I.plus + '</div>'
+      + '</div>'
+    : '<div class="b-mbody"><h2>2026 产品规划</h2>'
+      + '<div class="ol b-mrows">' + olRows(OUTLINE, 0, '') + '</div></div>'
+      + '<div class="b-mbar"><b>⇥ 子级</b><b>⇤ 升级</b><b>↑</b><b>↓</b><b class="acc">+ 主题</b></div>';
+
+  return '<div class="b-m" style="position:relative">'
+    + '<div class="b-mv-head">'
+    +   '<button class="back" data-act="mback">' + I.back + '</button>'
+    +   '<div class="b-mseg"><div>'
+    +     '<b class="' + (!isMap ? 'on' : '') + '" data-act="mmode" data-m="outline">大纲</b>'
+    +     '<b class="' + (isMap ? 'on' : '') + '" data-act="mmode" data-m="map">导图</b>'
+    +   '</div></div>'
+    +   '<span style="width:30px;display:grid;place-items:center;color:#8A8F9C">' + I.more + '</span>'
+    + '</div>'
+    + body
+    + '</div>';
+}
+
+/* ============================================================
+   variant C
+   ============================================================ */
+function cardHTML(d){
+  const g = COVERS[d.g % COVERS.length];
+  return '<article class="c-card" data-act="copen" data-d="' + d.id + '">'
+    + '<div class="c-cover" style="--g1:' + g[0] + ';--g2:' + g[1] + '"><b>' + esc(d.meta.split(' ')[0]) + ' 主题</b></div>'
+    + '<div class="c-cbody">'
+    +   '<div class="c-ct">' + esc(d.title) + '</div>'
+    +   '<div class="c-cd">' + esc(d.sum) + '</div>'
+    +   '<div class="c-cf"><span>' + esc(d.time) + '</span><i></i><span>大纲</span></div>'
+    + '</div></article>';
+}
+
+function pcC(){
+  const open = state.doc && state.docOpenC;
+  if (open) return pcC_doc();
+
+  return '<div class="c-app">'
+    + '<div class="c-top">'
+    +   '<div class="c-greet">我的空间</div>'
+    +   '<div class="c-search">' + I.searchS + '搜索文档、主题…</div>'
+    +   '<div class="c-right">'
+    +     '<div class="c-vt"><b class="on">' + I.grid + '</b><b>' + I.list + '</b></div>'
+    +     '<span class="c-ava">榛</span>'
+    +   '</div>'
+    + '</div>'
+    + '<div class="c-body">'
+    +   '<div class="c-sec">最近编辑<span>6 篇</span></div>'
+    +   '<div class="c-grid">' + DOCS.map(cardHTML).join('')
+    +     '<div class="c-new" data-act="cnew"><div class="c-new-in"><i>' + I.plus + '</i><span>新建文档</span></div></div>'
+    +   '</div>'
+    + '</div>'
+    + '</div>';
+}
+
+function pcC_doc(){
+  const cur = DOCS.find(d => d.id === state.doc) || DOCS[0];
+  const isMap = state.pcMode === 'map';
+  const body = isMap
+    ? '<div style="flex:1 1 auto;min-height:0;position:relative;background:#FCFCFA">'
+      + mindmap(MAP_TREE, { w: 1000, h: 560 }, {
+          line:'#D9CFBC', n0Fill:'#221F1A', n0Text:'#FDFCFA',
+          n1Fill:'#F6F1E7', n1Stroke:'#EBE2D2', n1Text:'#2E2A23',
+          n2Fill:'#FFFFFF', n2Stroke:'#F0E9DC', n2Text:'#5B5346'
+        })
+      + '</div>'
+    : '<div class="c-dbody"><div class="c-dinner">'
+      + '<h1>' + esc(cur.title) + '</h1>'
+      + '<div class="c-dmeta"><span>' + esc(cur.time) + '</span><i></i><span>' + esc(cur.meta) + '</span></div>'
+      + '<div class="ol c-dol">' + olRows(OUTLINE, 0, '') + '</div>'
+      + '</div></div>';
+
+  return '<div class="c-app">'
+    + '<div class="c-dtop">'
+    +   '<button class="c-back" data-act="cback">' + I.back + ' 空间</button>'
+    +   '<span class="grow"></span>'
+    +   '<button class="act ' + (!isMap ? 'on' : '') + '" data-act="pcmode" data-m="outline">大纲</button>'
+    +   '<button class="act ' + (isMap ? 'on' : '') + '" data-act="pcmode" data-m="map">导图</button>'
+    +   '<button class="act">' + I.share + '</button>'
+    + '</div>'
+    + body
+    + '</div>';
+}
+
+function mC(){
+  if (state.mView === 'doc') return mC_doc();
+
+  const g = i => COVERS[i % COVERS.length];
+  return '<div class="c-m">'
+    + '<div class="c-mhead"><div><h1>我的空间</h1><p>6 篇 · 昨天更新</p></div>'
+    +   '<span class="c-ava" style="margin-bottom:3px">榛</span></div>'
+    + '<div class="c-mgrid">'
+    + DOCS.map((d, i) => {
+        const c = g(d.g);
+        return '<div class="c-mcard" data-act="copen" data-d="' + d.id + '">'
+          + '<div class="c-mcover" style="--g1:' + c[0] + ';--g2:' + c[1] + '"></div>'
+          + '<b>' + esc(d.title) + '</b><em>' + esc(d.time) + '</em></div>';
+      }).join('')
+    + '</div>'
+    + '<div class="c-mfab" data-act="mnew">' + I.plus + '新建</div>'
+    + '</div>';
+}
+
+function mC_doc(){
+  const cur = DOCS.find(d => d.id === state.doc) || DOCS[0];
+  const isMap = state.mMode === 'map';
+  const body = isMap
+    ? '<div style="flex:1 1 auto;min-height:0;position:relative;background:#FCFCFA">'
+      + mindmap(MAP_TREE, { w: 258, h: 430 }, {
+          line:'#D9CFBC', n0Fill:'#221F1A', n0Text:'#FDFCFA',
+          n1Fill:'#F6F1E7', n1Stroke:'#EBE2D2', n1Text:'#2E2A23',
+          n2Fill:'#FFFFFF', n2Stroke:'#F0E9DC', n2Text:'#5B5346'
+        }) + '</div>'
+    : '<div class="c-mdbody"><h2>' + esc(cur.title) + '</h2>'
+      + '<div class="ol c-mdol">' + olRows(OUTLINE, 0, '') + '</div></div>';
+
+  return '<div class="c-mdoc">'
+    + '<div class="c-mdhead">'
+    +   '<button class="back" data-act="mback">' + I.back + '</button>'
+    +   '<span style="flex:1 1 auto"></span>'
+    +   '<button class="act" data-act="mmode" data-m="' + (isMap ? 'outline' : 'map') + '">' + (isMap ? '大纲' : '导图') + '</button>'
+    + '</div>'
+    + body
+    + '</div>';
+}
+
+/* ============================================================
+   渲染
+   ============================================================ */
+const stage = el('#stage');
+const holder = el('#holder');
+
+function render(){
+  const v = state.variant;
+  state.docOpenC = state.docOpenC || false;
+
+  const pc = v === 'A' ? pcA() : v === 'B' ? pcB() : pcC();
+  const mo = v === 'A' ? mA() : v === 'B' ? mB() : mC();
+
+  stage.className = 'stage v-' + v.toLowerCase()
+    + (state.dev === 'm' ? ' solo' : '')
+    + (state.dev === 'pc' ? ' only-pc' : '');
+  stage.innerHTML = winShell(pc) + phoneShell(mo);
+
+  el('#swKey').textContent = v;
+  el('#swName').textContent = VARIANTS[v].name;
+  el('#bhDesc').textContent = VARIANTS[v].desc;
+  el('#swDots').innerHTML = ORDER.map(k => '<i class="' + (k === v ? 'on' : '') + '"></i>').join('');
+
+  fit();
+}
+
+function fit(){
+  const wrap = document.querySelector('.stage-wrap');
+  const rect = wrap.getBoundingClientRect();
+  const cs = (typeof getComputedStyle === 'function') ? getComputedStyle(wrap) : null;
+  const padX = cs ? (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) : 48;
+  const padY = cs ? (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) : 108;
+
+  const availW = (wrap.clientWidth || rect.width) - padX - 8;
+  const availH = (wrap.clientHeight || rect.height) - padY - 8;
+
+  let designW = 1468;
+  const designH = 680;
+
+  if (state.dev === 'm') designW = 320;
+  if (state.dev === 'pc') designW = 1100;
+
+  // 窄屏自动只留手机
+  if (state.dev === 'all'){
+    if (availW < 880){ stage.classList.add('solo'); designW = 320; }
+    else stage.classList.remove('solo');
+  }
+
+  const s = Math.min(availW / designW, availH / designH, 1.55);
+  const sc = Math.max(s, 0.34);
+  stage.style.setProperty('--s', sc.toFixed(3));
+  holder.style.width = (designW * sc).toFixed(1) + 'px';
+  holder.style.height = (designH * sc).toFixed(1) + 'px';
+}
+
+/* ============================================================
+   交互（事件委托）
+   ============================================================ */
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act]');
+  if (!t) return;
+  const act = t.dataset.act;
+
+  if (act === 'prev' || act === 'next'){
+    const i = ORDER.indexOf(state.variant);
+    const n = act === 'next' ? (i + 1) % 3 : (i + 2) % 3;
+    setVariant(ORDER[n]);
+    return;
+  }
+  if (act === 'fold'){
+    const k = t.dataset.k;
+    if (state.collapsed.has(k)) state.collapsed.delete(k);
+    else state.collapsed.add(k);
+    render();
+    return;
+  }
+  if (act === 'pcmode'){ state.pcMode = t.dataset.m; render(); return; }
+  if (act === 'mmode'){ state.mMode = t.dataset.m; render(); return; }
+  if (act === 'doc'){ state.doc = t.dataset.d; render(); return; }
+  if (act === 'mopen'){ state.mView = 'doc'; render(); return; }
+  if (act === 'mback'){ state.mView = 'list'; render(); return; }
+  if (act === 'copen'){ state.doc = t.dataset.d; state.docOpenC = true; state.mView = 'doc'; render(); return; }
+  if (act === 'cback'){ state.docOpenC = false; render(); return; }
+  if (act === 'cnew'){ state.doc = 'd1'; state.docOpenC = true; render(); return; }
+  if (act === 'mtab'){ state.mTab = t.dataset.t; render(); return; }
+  if (act === 'mnew'){ state.mView = 'doc'; state.mMode = 'outline'; render(); return; }
+});
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-dev]');
+  if (!b) return;
+  state.dev = b.dataset.dev;
+  document.querySelectorAll('#devSeg b').forEach(x => x.classList.toggle('on', x === b));
+  const url = new URL(location.href);
+  if (state.dev === 'all') url.searchParams.delete('dev');
+  else url.searchParams.set('dev', state.dev);
+  history.replaceState(null, '', url);
+  render();
+});
+
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight'){
+    e.preventDefault();
+    const i = ORDER.indexOf(state.variant);
+    setVariant(ORDER[e.key === 'ArrowRight' ? (i + 1) % 3 : (i + 2) % 3]);
+  }
+});
+
+function setVariant(k){
+  state.variant = k;
+  state.pcMode = 'outline';
+  state.mView = k === 'B' ? 'doc' : 'list';
+  state.mMode = 'outline';
+  state.docOpenC = false;
+  state.collapsed.clear();
+  const url = new URL(location.href);
+  url.searchParams.set('variant', k);
+  history.replaceState(null, '', url);
+  render();
+}
+
+/* ============================================================
+   启动
+   ============================================================ */
+(function boot(){
+  const qa = new URLSearchParams(location.search);
+  const q = qa.get('variant');
+  const v = ORDER.includes(q) ? q : 'A';
+  const dv = qa.get('dev');
+  state.variant = v;
+  state.dev = (dv === 'pc' || dv === 'm') ? dv : 'all';
+  state.mView = v === 'B' ? 'doc' : 'list';
+  if (qa.get('pc') === 'map') state.pcMode = 'map';
+  if (v === 'C' && qa.get('pc') === 'map') state.docOpenC = true;
+  if (qa.get('mv') === 'doc') state.mView = 'doc';
+  if (qa.get('mv') === 'map'){ state.mView = 'doc'; state.mMode = 'map'; }
+  document.querySelectorAll('#devSeg b').forEach(x => x.classList.toggle('on', x.dataset.dev === state.dev));
+  render();
+  window.addEventListener('resize', fit);
+})();
+</script>
+</body>
+</html>
