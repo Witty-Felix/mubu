@@ -304,11 +304,11 @@ input{font:inherit;}
 .ln:first-child{margin-top:0;}
 
 .gd{position:absolute;inset:0;pointer-events:none;}
-.gd i{position:absolute;top:0;bottom:0;width:1px;background:#ECECF1;}
+.gd i{position:absolute;top:0;bottom:0;width:1px;background:#E3E3E9;}
 
 /* 有子节点的行，自己的竖线从圆点下方起 */
 .ln.has-kids:not(.folded)::after{
-  content:"";position:absolute;width:1px;background:#ECECF1;
+  content:"";position:absolute;width:1px;background:#E3E3E9;
   left:calc(var(--d) * var(--ind) + 7.5px);
   top:17px;bottom:0;
 }
@@ -319,7 +319,8 @@ input{font:inherit;}
   display:grid;place-items:center;cursor:pointer;
 }
 .dot{
-  width:4px;height:4px;border-radius:50%;background:#ADAEB7;display:block;
+  position:relative;z-index:1;
+  width:4.6px;height:4.6px;border-radius:50%;background:#ADAEB7;display:block;
   transition:background .12s,opacity .12s;
 }
 .ln[data-lv="0"] .dot{width:5px;height:5px;background:#9C9DA6;}
@@ -339,7 +340,7 @@ input{font:inherit;}
 
 /* 左侧三点手柄：hover 或选中时出现 */
 .handle{
-  position:absolute;left:calc(var(--d) * var(--ind) - 66px);top:50%;
+  position:absolute;left:calc(var(--d) * var(--ind) - 70px);top:50%;
   transform:translateY(-50%);width:16px;height:18px;
   display:grid;place-items:center;color:#BFC0C9;
   opacity:0;cursor:grab;z-index:3;transition:opacity .1s ease;
@@ -407,12 +408,14 @@ input{font:inherit;}
   height:26px;display:grid;place-items:center;border-radius:4px;cursor:pointer;font-size:15px;
 }
 .lm-emoji span:hover{background:#F2F2F6;}
-/* 折叠态：圆点外套一圈实心浅灰底（表示这里藏着内容） */
+/* 圆点底盘：有子节点的行才有（表示这里能折叠） */
 .bul .rg{
-  position:absolute;width:17px;height:17px;border-radius:50%;
-  background:#F0F0F4;opacity:0;transition:opacity .12s;
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:20px;height:20px;border-radius:50%;
+  background:#EDEDF2;opacity:0;transition:opacity .12s;
 }
-.ln.folded .bul .rg{opacity:1;}
+.ln.has-kids .bul .rg{opacity:1;}
+.ln[data-lv="0"] .bul .rg{width:22px;height:22px;}
 
 .ln-body{flex:1 1 auto;min-width:0;}
 .tx-wrap{display:flex;align-items:flex-start;gap:5px;}
