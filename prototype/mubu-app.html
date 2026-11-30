@@ -248,7 +248,8 @@ input{font:inherit;}
 .tb-crumb button{color:#A2A3AA;font-size:11.5px;padding:2px 0;}
 .tb-crumb button:hover{color:#3B6BE8;}
 .tb-crumb b{color:#3A3B40;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.tb-right{display:flex;align-items:center;gap:6px;flex:0 0 auto;}
+.tb-right{display:flex;align-items:center;gap:6px;flex:0 0 auto;position:relative;}
+.tb-right .menu{top:34px;right:0;}
 .tb-saved{font-size:11px;color:#B4B5BC;margin-right:2px;}
 .tb-map{
   height:26px;padding:0 10px;border-radius:5px;
@@ -354,42 +355,72 @@ input{font:inherit;}
 }
 .doc-add:hover{color:#3B6BE8;}
 
-/* --- 文件夹视图 --- */
-.fv{height:100%;overflow-y:auto;scrollbar-width:none;padding:26px 32px 32px;}
-.fv::-webkit-scrollbar{display:none;}
-.fv-head{display:flex;align-items:center;gap:10px;margin-bottom:18px;}
-.fv-title{font-size:18px;font-weight:700;color:#141518;}
-.fv-count{font-size:11.5px;color:#B0B1B8;}
-.fv-acts{margin-left:auto;display:flex;gap:6px;}
-.fv-btn{
-  height:26px;padding:0 9px;border-radius:5px;font-size:11.5px;color:#5E5F67;
-  border:1px solid #E6E6EA;display:inline-flex;align-items:center;gap:4px;
+/* --- 侧栏树 --- */
+.tr{
+  display:flex;align-items:center;
+  height:27px;border-radius:5px;cursor:pointer;
+  padding-right:7px;font-size:12.5px;color:#3A3B40;
+  white-space:nowrap;
 }
-.fv-btn:hover{background:#F6F6F8;border-color:#DADAE0;}
-.fv-btn.pri{background:#3B6BE8;color:#fff;border-color:#3B6BE8;}
-.fv-btn.pri:hover{background:#3059CC;}
+.tr:hover{background:#F2F2F5;}
+.tr.on{background:#EBEDF5;color:#1B1E2B;font-weight:500;}
+.tr .tgw{flex:0 0 15px;display:grid;place-items:center;color:#B7B8C0;}
+.tr .tg{
+  width:0;height:0;border-left:4px solid currentColor;
+  border-top:3px solid transparent;border-bottom:3px solid transparent;
+  transition:transform .13s ease;
+}
+.tr.open .tg{transform:rotate(90deg);}
+.tr .ic{flex:0 0 auto;color:#8E8F97;display:flex;margin-right:6px;}
+.tr.on .ic{color:#3B6BE8;}
+.tr .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.tr .ct{font-size:9.5px;color:#B7B8C0;margin-left:6px;flex:0 0 auto;}
+.tr.child{height:26px;}
 
-.fv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:12px;}
-.fv-card{
-  border:1px solid #EDEDF0;border-radius:9px;padding:11px 12px 10px;
-  cursor:pointer;background:#fff;transition:border-color .14s,box-shadow .14s,transform .14s;
+/* --- 文档/文件夹图标网格（对齐幕布真实列表） --- */
+.gv{height:100%;overflow-y:auto;scrollbar-width:none;padding:20px 30px 44px;}
+.gv::-webkit-scrollbar{display:none;}
+.gv-title{font-size:20px;font-weight:700;color:#141518;letter-spacing:-.01em;margin-bottom:28px;}
+.gv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:26px 12px;}
+.gv-item{
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+  cursor:pointer;padding:4px 2px;border-radius:8px;
 }
-.fv-card:hover{border-color:#D8D9E0;box-shadow:0 4px 12px -6px rgba(20,22,30,.18);transform:translateY(-1px);}
-.fv-card .t{font-size:12.5px;font-weight:600;color:#22232A;line-height:1.45;
-  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.9em;}
-.fv-card .m{margin-top:7px;font-size:10px;color:#B4B5BC;display:flex;align-items:center;gap:5px;}
-.fv-card .m i{width:2.5px;height:2.5px;border-radius:50%;background:#DDDEE3;display:block;}
-.fv-card.doc .bar{height:3px;border-radius:2px;margin-bottom:9px;background:var(--bar,#E5E7F0);}
-.fv-card.fold{
-  display:flex;flex-direction:column;justify-content:center;align-items:center;
-  gap:8px;min-height:104px;background:#FBFBFC;
+.gv-item:hover{background:#FAFAFB;}
+.gv-ic{width:46px;height:42px;display:grid;place-items:center;}
+.gv-t{
+  font-size:11.5px;line-height:1.42;color:#4A4B52;text-align:center;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  max-width:100%;word-break:break-word;
 }
-.fv-card.fold .fi{width:34px;height:26px;border-radius:0 4px 4px 4px;position:relative;}
-.fv-card.fold .fi::before{
-  content:"";position:absolute;left:0;top:-6px;width:16px;height:8px;border-radius:3px 3px 0 0;background:inherit;
+.gv-item:hover .gv-t{color:#141518;}
+.gv-new .gv-ic{color:#C6C7CF;}
+.gv-new .gv-t{color:#B4B5BC;}
+.gv-empty{font-size:12.5px;color:#B4B5BC;padding:8px 2px;}
+
+/* --- 文档底部信息 --- */
+.doc-foot{
+  margin-top:46px;padding-top:6px;
+  font-size:11px;color:#B7B8C0;text-align:center;line-height:2.05;
 }
-.fv-card.fold .t{font-size:12px;text-align:center;min-height:0;}
-.fv-empty{font-size:12.5px;color:#B4B5BC;padding:18px 2px;}
+.doc-foot-l{text-align:left;line-height:1.95;}
+.doc-foot-c{text-align:center;margin-top:22px;color:#C2C3CB;}
+
+/* --- 下拉菜单 --- */
+.menu{
+  position:absolute;z-index:70;min-width:212px;
+  background:#fff;border-radius:8px;padding:5px;
+  box-shadow:0 10px 28px -10px rgba(16,18,26,.3),0 0 0 .5px rgba(0,0,0,.07);
+}
+.menu div{
+  display:flex;align-items:center;gap:8px;
+  height:32px;padding:0 9px;border-radius:5px;
+  font-size:12.5px;color:#2E2F35;cursor:pointer;
+}
+.menu div:hover{background:#F4F4F7;}
+.menu div kbd{margin-left:auto;font:inherit;font-size:10.5px;color:#B4B5BC;}
+.menu .sep{height:1px;background:#F0F0F3;margin:4px 4px;padding:0;cursor:default;}
+.menu .sep:hover{background:#F0F0F3;}
 
 /* --- 导图 --- */
 .mv{height:100%;position:relative;background:#FCFCFD;}
@@ -458,6 +489,11 @@ input{font:inherit;}
   width:46px;height:46px;border-radius:50%;background:#1B1B1D;color:#fff;
   display:grid;place-items:center;
   box-shadow:0 5px 14px rgba(0,0,0,.24),0 1px 3px rgba(0,0,0,.18);
+}
+.m-fade{
+  position:absolute;left:0;right:0;bottom:54px;height:30px;z-index:15;
+  background:linear-gradient(rgba(255,255,255,0),#fff 82%);
+  pointer-events:none;
 }
 .m-tab{
   flex:0 0 auto;height:54px;border-top:1px solid #EFEFF2;
@@ -698,14 +734,57 @@ const DOC_CHECKIN = mkOutline([
   [1,'输出：发出去'],
 ]);
 
+const DOC_WEEKLY = mkOutline([
+  [0,'本周进展'],
+  [1,'设计系统组件库推进到 v3'],
+  [1,'导图同屏方案定稿'],
+  [0,'风险'],
+  [1,'前端人力缺口 1 人'],
+  [0,'下周'],
+  [1,'灰度 10% 用户'],
+]);
+
+const DOC_PLAN2 = mkOutline([
+  [0,'Q1 目标'],
+  [1,'跑通核心闭环'],
+  [1,'把编辑器稳定性做到 99.9%'],
+  [0,'拆解'],
+  [1,'一月：埋点与基线'],
+  [1,'二月：性能专项'],
+]);
+
+const DOC_READING = mkOutline([
+  [0,'想读'],
+  [1,'《卡片笔记写作法》'],
+  [1,'《思考，快与慢》'],
+  [0,'在读'],
+  [1,'《设计中的设计》'],
+]);
+
+const DOC_LIST = mkOutline([
+  [0,'单链表'],
+  [1,'头插法建表'],
+  [1,'尾插法建表'],
+  [0,'常见坑'],
+  [1,'删除节点要先判空'],
+]);
+
+const DOC_TREE = mkOutline([
+  [0,'二叉树遍历'],
+  [1,'前序 / 中序 / 后序'],
+  [1,'层序用队列'],
+]);
+
 const db = {
   ws: '榛佑的知识库',
   nodes: {},
   roots: [],
   openId: 'd1',
-  view: 'doc',
+  view: 'all',
   folderId: null,
-  recent: ['d1','d2','d3','d4'],
+  expanded: new Set(['f1','f2','f4']),
+  menu: false,
+  recent: ['d7','d1','d2','d8','d3','d4'],
   mView: 'list',
   mTab: 'docs',
   mFolder: null,
@@ -718,6 +797,7 @@ function addNode(n){ db.nodes[n.id] = n; }
 addNode({ id:'f1', type:'folder', name:'工作', parent:null, tint:0 });
 addNode({ id:'f2', type:'folder', name:'学习', parent:null, tint:1 });
 addNode({ id:'f3', type:'folder', name:'生活', parent:null, tint:2 });
+addNode({ id:'f4', type:'folder', name:'数据结构', parent:'f2', tint:4 });
 
 addNode({ id:'d1', type:'doc', name:'2026 产品规划', parent:null, outline:DOC_PLAN, mtime:'3 分钟前' });
 addNode({ id:'d2', type:'doc', name:'长沙提升课复盘 11.19 ~ 11.22', parent:'f1', outline:DOC_REVIEW, mtime:'今天 18:40' });
@@ -725,6 +805,11 @@ addNode({ id:'d3', type:'doc', name:'读书笔记 · 思考，快与慢', parent
 addNode({ id:'d4', type:'doc', name:'英语角活动清单', parent:'f3', outline:DOC_ENGLISH, mtime:'2 天前' });
 addNode({ id:'d5', type:'doc', name:'Q4 复盘', parent:'f1', outline:DOC_Q4, mtime:'上周' });
 addNode({ id:'d6', type:'doc', name:'知识库 12 天打卡', parent:'f2', outline:DOC_CHECKIN, mtime:'上周' });
+addNode({ id:'d7', type:'doc', name:'周会纪要 12.01', parent:'f1', outline:DOC_WEEKLY, mtime:'今天 09:20' });
+addNode({ id:'d8', type:'doc', name:'Q1 拆解', parent:null, outline:DOC_PLAN2, mtime:'昨天' });
+addNode({ id:'d9', type:'doc', name:'待读清单', parent:'f2', outline:DOC_READING, mtime:'3 天前' });
+addNode({ id:'d10', type:'doc', name:'链表', parent:'f4', outline:DOC_LIST, mtime:'上周' });
+addNode({ id:'d11', type:'doc', name:'二叉树', parent:'f4', outline:DOC_TREE, mtime:'上周' });
 
 db.roots = ['d1','f1','f2','f3'];
 
@@ -748,6 +833,12 @@ function textWidth(str, fs){
 }
 
 const I = {
+  fileTile:'<svg width="42" height="42" viewBox="0 0 42 42"><rect width="42" height="42" rx="8" fill="#F5F5F8"/><g fill="#C2C3CC"><circle cx="11.5" cy="14.5" r="1.5"/><circle cx="11.5" cy="21" r="1.5"/><circle cx="11.5" cy="27.5" r="1.5"/></g><g stroke="#C2C3CC" stroke-width="1.5" stroke-linecap="round"><path d="M17 14.5h13M17 21h13M17 27.5h9"/></g></svg>',
+  folderSolid:'<svg width="46" height="40" viewBox="0 0 46 40"><path d="M2 8.2A3.2 3.2 0 015.2 5h10.2l3.5 4.3H40.8A3.2 3.2 0 0144 12.5V34a3 3 0 01-3 3H5a3 3 0 01-3-3z" fill="#8C8D96"/></svg>',
+  tileNew:'<svg width="42" height="42" viewBox="0 0 42 42"><rect x="1" y="1" width="40" height="40" rx="8" fill="none" stroke="#DCDDE4" stroke-width="1.2" stroke-dasharray="4 3.2"/><path d="M21 14.5v13M14.5 21h13" stroke="#C0C1CA" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  levels:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2.4 3.6h7.2M4.4 8h8M6.4 12.4h7.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
+  unfold:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M4.8 6.2L8 3l3.2 3.2M4.8 9.8L8 13l3.2-3.2" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  cloud:'<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M4.4 11.6a3 3 0 01.2-6 4.1 4.1 0 017.6 1.1 2.6 2.6 0 01-.7 4.9" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.2 9.4l1.8-1.8 1.8 1.8" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   doc:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M4 2.2h5l3 3v8.6H4z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><path d="M9 2.4v3h3" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>',
   docSm:'<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M4 2.2h5l3 3v8.6H4z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M9 2.4v3h3" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
   folder:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 4.4c0-.6.4-1 1-1h3l1.3 1.6H13c.6 0 1 .4 1 1v6.2c0 .6-.4 1-1 1H3c-.6 0-1-.4-1-1z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>',
@@ -1025,29 +1116,45 @@ const MAP_THEME = {
 /* ==========================================================
    6. PC 渲染
    ========================================================== */
-function sidebarRows(){
-  const recents = db.recent.map(id => db.nodes[id]).filter(Boolean);
-  const folders = Object.values(db.nodes).filter(n => n.type === 'folder');
-
+function treeHTML(parentId, depth){
+  const items = kidsOf(parentId);
+  const folders = items.filter(n => n.type === 'folder');
+  const docs = items.filter(n => n.type === 'doc');
+  const base = 6 + depth * 13;
   let h = '';
 
-  h += '<div class="sb-group">最近编辑</div>';
-  recents.forEach(n => {
-    h += '<div class="sb-row' + (db.openId === n.id && db.view === 'doc' ? ' on' : '') + '" data-act="open" data-id="' + n.id + '">'
-      + '<span class="ic">' + I.docSm + '</span><span class="nm">' + esc(n.name) + '</span></div>';
+  // 根级文档排在文件夹之前，避免和最后一个文件夹的子项混淆
+  docs.forEach(d => {
+    const isOn = db.view === 'doc' && db.openId === d.id;
+    h += '<div class="tr' + (isOn ? ' on' : '')
+      + '" style="padding-left:' + (base + 15) + 'px" data-act="open" data-id="' + d.id + '">'
+      + '<span class="ic">' + I.docSm + '</span>'
+      + '<span class="nm">' + esc(d.name) + '</span></div>';
   });
 
-  h += '<div class="sb-group">我的文件夹<span class="add" data-act="new-folder" title="新建文件夹">+</span></div>';
   folders.forEach(f => {
-    const c = kidsOf(f.id);
-    const isOpen = db.view === 'folder' && db.folderId === f.id;
-    h += '<div class="sb-row' + (isOpen ? ' on' : '') + '" data-act="open-folder" data-id="' + f.id + '">'
-      + '<span class="ic">' + I.folder + '</span><span class="nm">' + esc(f.name) + '</span>'
-      + '<span class="ct">' + c.length + '</span></div>';
+    const open = db.expanded.has(f.id);
+    const isOn = db.view === 'folder' && db.folderId === f.id;
+    h += '<div class="tr' + (open ? ' open' : '') + (isOn ? ' on' : '')
+      + '" style="padding-left:' + base + 'px" data-act="open-folder" data-id="' + f.id + '">'
+      + '<span class="tgw" data-act="toggle-tree" data-id="' + f.id + '"><i class="tg"></i></span>'
+      + '<span class="ic">' + I.folder + '</span>'
+      + '<span class="nm">' + esc(f.name) + '</span></div>';
+    if (open) h += treeHTML(f.id, depth + 1);
   });
 
-  if (!folders.length) h += '<div class="sb-empty">还没有文件夹</div>';
+  return h;
+}
 
+function sidebarRows(){
+  let h = '<div class="sb-group">我的文档</div>';
+  h += '<div class="tr' + (db.view === 'recent' ? ' on' : '') + '" data-act="open-recent">'
+    + '<span class="tgw"></span><span class="ic">' + I.clock + '</span><span class="nm">最近编辑</span></div>';
+  h += '<div class="tr' + (db.view === 'quick' ? ' on' : '') + '" data-act="open-quick">'
+    + '<span class="tgw"></span><span class="ic">' + I.pin + '</span><span class="nm">快捷访问</span></div>';
+  h += '<div class="tr' + (db.view === 'all' ? ' on' : '') + '" data-act="go-root">'
+    + '<span class="tgw"></span><span class="ic">' + I.lib + '</span><span class="nm">全部文档</span></div>';
+  h += treeHTML(null, 1);
   return h;
 }
 
@@ -1055,6 +1162,8 @@ function renderPC(){
   const doc = cur();
   const isMap = db.view === 'map';
   const isFolder = db.view === 'folder';
+  const isList = db.view === 'all' || db.view === 'recent' || db.view === 'quick';
+  const isDocView = !isList && !isFolder;
 
   const side = '<aside class="sb">'
     + '<div class="sb-ws">'
@@ -1063,14 +1172,8 @@ function renderPC(){
     +   '<span class="cv">' + I.caret + '</span>'
     + '</div>'
     + '<div class="sb-search">' + I.search + '<span class="grow">搜索</span><kbd>Ctrl+Shift+F</kbd><span class="sb-ava">榛</span></div>'
-    + '<div class="sb-quick">'
-    +   '<div class="sb-q"><span class="ic">' + I.spark + '</span>创意共创<span class="badge">NEW</span></div>'
-    +   '<div class="sb-q"><span class="ic">' + I.note + '</span>今日速记</div>'
-    + '</div>'
     + '<div class="sb-scroll">' + sidebarRows() + '</div>'
     + '<div class="sb-foot">'
-    +   '<div class="sb-row"><span class="ic">' + I.pin + '</span><span class="nm">快捷访问</span></div>'
-    +   '<div class="sb-row" data-act="go-root"><span class="ic">' + I.lib + '</span><span class="nm">全部文档</span></div>'
     +   '<div class="sb-foot-2">'
     +     '<div class="sb-row"><span class="ic">' + I.team + '</span><span class="nm">协作</span></div>'
     +     '<div class="sb-row"><span class="ic">' + I.trash + '</span><span class="nm">回收站</span></div>'
@@ -1081,29 +1184,44 @@ function renderPC(){
   let crumb = '';
   let body = '';
 
-  if (isFolder){
+  if (db.view === 'all'){
+    crumb = '<b>我的文档</b>';
+    body = renderGrid(null, '我的文档');
+  } else if (db.view === 'recent'){
+    crumb = '<b>最近编辑</b>';
+    body = renderRecent();
+  } else if (db.view === 'quick'){
+    crumb = '<b>快捷访问</b>';
+    body = '<div class="gv"><div class="gv-title">快捷访问</div><div class="gv-empty">还没有快捷访问的文档</div></div>';
+  } else if (isFolder){
     const f = db.nodes[db.folderId];
-    crumb = '<button data-act="go-root">全部文档</button><span>/</span><b>' + esc(f ? f.name : '文件夹') + '</b>';
-    body = renderFolderView();
+    crumb = '<button data-act="go-root">我的文档</button><span>/</span><b>' + esc(f ? f.name : '文件夹') + '</b>';
+    body = renderGrid(db.folderId, f ? f.name : '文件夹');
   } else {
     const parent = doc.parent ? db.nodes[doc.parent] : null;
-    crumb = '<button data-act="go-root">全部文档</button>'
+    crumb = '<button data-act="go-root">我的文档</button>'
       + (parent ? '<span>/</span><button data-act="open-folder" data-id="' + parent.id + '">' + esc(parent.name) + '</button>' : '')
       + '<span>/</span><b>' + esc(doc.name) + '</b>';
     body = isMap ? renderMapView() : renderDocView();
   }
 
+  let right = '';
+  if (isList || isFolder){
+    right = '<button class="tb-ic" data-act="' + (isFolder ? 'new-doc-here' : 'new-doc') + '" title="新建文档">' + I.plus + '</button>'
+      + '<button class="tb-ic" data-act="new-folder" title="新建文件夹">' + I.folder + '</button>'
+      + '<button class="tb-ic" title="更多">' + I.more + '</button>';
+  } else {
+    right = '<span class="tb-saved">已保存</span>'
+      + '<button class="tb-map' + (isMap ? ' on' : '') + '" data-act="toggle-map">' + I.map + (isMap ? '大纲笔记' : '思维导图') + '</button>'
+      + '<button class="tb-ic" data-act="menu-level" title="主题级别">' + I.levels + '</button>'
+      + '<button class="tb-ic" data-act="fold-all" title="展开 / 折叠全部">' + I.unfold + '</button>'
+      + '<button class="tb-ic" title="同步">' + I.cloud + '</button>'
+      + '<button class="tb-ic" title="更多">' + I.more + '</button>';
+  }
+
   const top = '<div class="tb">'
     + '<div class="tb-crumb">' + crumb + '</div>'
-    + '<div class="tb-right">'
-    +   '<span class="tb-saved">已保存</span>'
-    +   (isFolder
-         ? ''
-         : '<button class="tb-map' + (isMap ? ' on' : '') + '" data-act="toggle-map">' + I.map + (isMap ? '大纲笔记' : '思维导图') + '</button>')
-    +   '<button class="tb-ic" data-act="new-doc" title="新建文档">' + I.plus + '</button>'
-    +   '<button class="tb-ic" title="分享">' + I.team + '</button>'
-    +   '<button class="tb-ic" title="更多">' + I.more + '</button>'
-    + '</div>'
+    + '<div class="tb-right">' + right + (db.menu ? levelMenu() : '') + '</div>'
     + '</div>';
 
   return '<div class="app">' + side
@@ -1111,51 +1229,67 @@ function renderPC(){
     + '</div>';
 }
 
+function levelMenu(){
+  return '<div class="menu">'
+    + '<div data-act="fold-all">展开 / 折叠主题<kbd>Ctrl+Alt+Shift+.</kbd></div>'
+    + '<div class="sep"></div>'
+    + '<div data-act="level" data-n="0">全部主题</div>'
+    + '<div data-act="level" data-n="1">1 级主题</div>'
+    + '<div data-act="level" data-n="2">2 级主题</div>'
+    + '<div data-act="level" data-n="3">3 级主题</div>'
+    + '</div>';
+}
+
 function renderDocView(){
   const doc = cur();
   const count = doc.outline.length;
+  const chars = doc.outline.reduce((s, n) => s + (n.text || '').length, 0);
   return '<div class="doc" id="docScroll">'
     + '<div class="doc-inner">'
     +   '<h1 class="doc-title" contenteditable="true" spellcheck="false" data-title="1">' + esc(doc.name) + '</h1>'
-    +   '<div class="doc-sub"><span>' + count + ' 个主题</span><i></i><span>编辑于 ' + esc(doc.mtime) + '</span><i></i><span>自动保存</span></div>'
     +   renderOutline(doc.outline)
     +   '<div class="doc-add" data-act="add-line">' + I.plus + ' 新主题</div>'
+    +   '<div class="doc-foot">'
+    +     '<div class="doc-foot-l">@被下列文档引用 · 0</div>'
+    +     '<div class="doc-foot-l">发现相关文档 · 1</div>'
+    +     '<div class="doc-foot-c">当前文档 ' + count + ' 条主题 · 共 ' + chars + ' 字</div>'
+    +   '</div>'
     + '</div></div>';
 }
 
-function renderFolderView(){
-  const f = db.nodes[db.folderId];
-  const items = f ? kidsOf(f.id) : [];
+function renderGrid(parentId, title){
+  const items = kidsOf(parentId);
+  const folders = items.filter(n => n.type === 'folder');
   const docs = items.filter(n => n.type === 'doc');
-  const subs = items.filter(n => n.type === 'folder');
 
-  let h = '<div class="fv">'
-    + '<div class="fv-head"><span class="fv-title">' + esc(f ? f.name : '文件夹') + '</span>'
-    +   '<span class="fv-count">' + docs.length + ' 篇文档</span>'
-    +   '<span class="fv-acts">'
-    +     '<button class="fv-btn pri" data-act="new-doc-here">' + I.plus + '新建文档</button>'
-    +     '<button class="fv-btn" data-act="new-subfolder">' + I.folder + '子文件夹</button>'
-    +   '</span></div>'
-    + '<div class="fv-grid">';
+  let h = '<div class="gv"><div class="gv-title">' + esc(title) + '</div><div class="gv-grid">';
 
-  subs.forEach(s => {
-    const tint = FOLDER_TINT[s.tint % FOLDER_TINT.length];
-    h += '<div class="fv-card fold" data-act="open-folder" data-id="' + s.id + '">'
-      + '<div class="fi" style="background:' + tint + '"></div>'
-      + '<div class="t">' + esc(s.name) + '</div></div>';
+  folders.forEach(f => {
+    h += '<div class="gv-item" data-act="open-folder" data-id="' + f.id + '">'
+      + '<span class="gv-ic">' + I.folderSolid + '</span>'
+      + '<span class="gv-t">' + esc(f.name) + '</span></div>';
   });
 
-  docs.forEach((d, i) => {
-    const tint = FOLDER_TINT[(i+2) % FOLDER_TINT.length];
-    h += '<div class="fv-card doc" data-act="open" data-id="' + d.id + '">'
-      + '<div class="bar" style="--bar:' + tint + '"></div>'
-      + '<div class="t">' + esc(d.name) + '</div>'
-      + '<div class="m"><span>' + d.outline.length + ' 主题</span><i></i><span>' + esc(d.mtime) + '</span></div>'
-      + '</div>';
+  docs.forEach(d => {
+    h += '<div class="gv-item" data-act="open" data-id="' + d.id + '">'
+      + '<span class="gv-ic">' + I.fileTile + '</span>'
+      + '<span class="gv-t">' + esc(d.name) + '</span></div>';
   });
 
-  if (!docs.length && !subs.length) h += '<div class="fv-empty">这个文件夹还是空的，新建一篇文档吧。</div>';
+  h += '</div>';
+  if (!items.length) h += '<div class="gv-empty">这里还没有内容，用右上角 + 新建</div>';
+  h += '</div>';
+  return h;
+}
 
+function renderRecent(){
+  const list = db.recent.map(id => db.nodes[id]).filter(Boolean);
+  let h = '<div class="gv"><div class="gv-title">最近编辑</div><div class="gv-grid">';
+  list.forEach(d => {
+    h += '<div class="gv-item" data-act="open" data-id="' + d.id + '">'
+      + '<span class="gv-ic">' + I.fileTile + '</span>'
+      + '<span class="gv-t">' + esc(d.name) + '</span></div>';
+  });
   h += '</div></div>';
   return h;
 }
@@ -1174,6 +1308,31 @@ function renderMapView(){
 function renderM(){
   if (db.mView === 'doc') return renderMDoc();
   if (db.mView === 'folder') return renderMFolder();
+  if (db.mTab !== 'docs') return renderMBlank();
+  return renderMList();
+}
+
+function renderMBlank(){
+  const cfg = db.mTab === 'flow'
+    ? { t:'捷径', d:'常用模板和快捷入口', ic:I.tabBolt }
+    : { t:'个人', d:'账号、设置与偏好', ic:I.tabMe };
+
+  return '<div class="m">'
+    + '<div class="m-head"><h1>' + cfg.t + '</h1></div>'
+    + '<div style="flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding-bottom:70px">'
+    +   '<span style="color:#D6D7DE">' + cfg.ic + '</span>'
+    +   '<div style="font-size:12.5px;color:#B4B5BC">' + cfg.d + '</div>'
+    +   '<div style="font-size:11px;color:#C9CAD1">这个版本先不做</div>'
+    + '</div>'
+    + '<nav class="m-tab">'
+    +   '<div data-act="m-tab" data-t="docs">' + I.tabDoc + '<span>文档</span></div>'
+    +   '<div class="' + (db.mTab==='flow'?'on':'') + '" data-act="m-tab" data-t="flow">' + I.tabBolt + '<span>捷径</span></div>'
+    +   '<div class="' + (db.mTab==='me'?'on':'') + '" data-act="m-tab" data-t="me">' + I.tabMe + '<span>个人</span></div>'
+    + '</nav>'
+    + '</div>';
+}
+
+function renderMList(){
 
   const docs = Object.values(db.nodes).filter(n => n.type === 'doc').slice(0, 5);
   const folders = Object.values(db.nodes).filter(n => n.type === 'folder');
@@ -1198,6 +1357,7 @@ function renderM(){
     + '<div class="m-head"><h1>文档</h1><div class="m-acts">' + I.search + I.more + '</div></div>'
     + '<div class="m-tip"><i></i>共 ' + Object.values(db.nodes).filter(n=>n.type==='doc').length + ' 篇 · 刚刚同步</div>'
     + '<div class="m-scroll">' + list + '</div>'
+    + '<div class="m-fade"></div>'
     + '<div class="m-fab" data-act="new-doc">' + I.plus + '</div>'
     + '<nav class="m-tab">'
     +   '<div class="' + (db.mTab==='docs'?'on':'') + '" data-act="m-tab" data-t="docs">' + I.tabDoc + '<span>文档</span></div>'
@@ -1421,6 +1581,10 @@ document.addEventListener('keydown', (e) => {
 /* 点击 */
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
+  let staleMenu = false;
+  if (db.menu && !e.target.closest('.menu') && !(el && el.dataset.act === 'menu-level')){
+    db.menu = false; staleMenu = true;
+  }
 
   // 设备切换
   const dev = e.target.closest('[data-dev]');
@@ -1430,14 +1594,23 @@ document.addEventListener('click', (e) => {
     render();
     return;
   }
-  if (!el) return;
+  if (!el){ if (staleMenu) render(); return; }
 
   const act = el.dataset.act;
   const id = el.dataset.id;
 
   if (act === 'open'){ openDoc(id); return; }
   if (act === 'open-folder'){ openFolder(id); return; }
-  if (act === 'go-root'){ db.view = 'doc'; db.openId = db.recent[0] || db.openId; render(); return; }
+  if (act === 'toggle-tree'){
+    if (db.expanded.has(id)) db.expanded.delete(id); else db.expanded.add(id);
+    render(); return;
+  }
+  if (act === 'open-recent'){ db.view = 'recent'; render(); return; }
+  if (act === 'open-quick'){ db.view = 'quick'; render(); return; }
+  if (act === 'go-root'){ db.view = 'all'; db.menu = false; render(); return; }
+  if (act === 'menu-level'){ db.menu = !db.menu; render(); return; }
+  if (act === 'fold-all'){ foldAll(); return; }
+  if (act === 'level'){ collapseToLevel(+el.dataset.n); return; }
   if (act === 'toggle-map'){ db.view = db.view === 'map' ? 'doc' : 'map'; render(); return; }
   if (act === 'new-doc'){ openDialog('new-doc', '新建文档', '文档标题'); return; }
   if (act === 'new-doc-here'){ openDialog('new-doc-here', '新建文档', '文档标题'); return; }
@@ -1528,12 +1701,32 @@ function openDoc(id){
   db.openId = id;
   db.view = 'doc';
   db.mMap = false;
+  db.menu = false;
+  if (d.parent) db.expanded.add(d.parent);
   db.recent = [id, ...db.recent.filter(x => x !== id)].slice(0, 6);
   render();
 }
 function openFolder(id){
   db.folderId = id;
   db.view = 'folder';
+  db.expanded.add(id);
+  render();
+}
+
+function foldAll(){
+  const ol = cur().outline;
+  const anyOpen = ol.some((n, i) => hasKids(ol, i) && !n.collapsed);
+  ol.forEach((n, i) => { if (hasKids(ol, i)) n.collapsed = anyOpen; });
+  db.menu = false;
+  render();
+}
+
+function collapseToLevel(n){
+  const ol = cur().outline;
+  ol.forEach((x, i) => {
+    x.collapsed = n > 0 && x.level === n - 1 && hasKids(ol, i);
+  });
+  db.menu = false;
   render();
 }
 
