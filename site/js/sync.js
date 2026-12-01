@@ -40,8 +40,15 @@ export function createSync(cloud, { currentUser, onExpired }) {
       if (isCurrent(user)) store.confirmPush(result.rev, generation);
     } catch (err) {
       if (!isCurrent(user)) return;
-      if (err.status === 409) store.retainConflict();
-      else failed(err);
+      if (err.status === 409) {
+        // 只是「打开过」也会把 updatedAt 推上去。内容一致就别拿它当冲突打扰用户。
+        const remote = await cloud.state().catch(() => null);
+        if (isCurrent(user) && remote && workspaceContent(store.workspaceDoc()) === workspaceContent(remote.doc)) {
+          store.adoptWorkspace(remote.doc, remote.rev);
+          return;
+        }
+        if (isCurrent(user)) store.retainConflict();
+      } else failed(err);
     } finally {
       sending = false;
       if (generation !== store.getGeneration()) schedule();
@@ -76,11 +83,17 @@ export function createSync(cloud, { currentUser, onExpired }) {
 
     if (store.hasPending()) {
       const base = store.getBaseRev();
-      if (store.hasConflict() || (base !== remote.rev && !(base === null && remote.rev === 0))) {
+      if (store.hasConflict()) { store.retainConflict(); return; }
+      if (base !== null && base !== remote.rev) {
+        // 基线落后但内容一致（多半只是「打开过」推了新时间戳）：直接采纳云端，别报冲突
+        if (workspaceContent(store.workspaceDoc()) === workspaceContent(remote.doc)) {
+          store.adoptWorkspace(remote.doc, remote.rev);
+          return;
+        }
         store.retainConflict();
         return;
       }
-      if (base === null) store.adoptWorkspace(store.workspaceDoc(), 0, true);
+      if (base === null) store.adoptWorkspace(store.workspaceDoc(), remote.rev, true);
       await push();
     } else if (remote.rev > 0) {
       store.adoptWorkspace(remote.doc, remote.rev);
@@ -123,6 +136,17 @@ function canonical(value) {
 
 function documentContent({ createdAt, updatedAt, ...doc }) {
   return JSON.stringify(canonical(doc));
+}
+
+/** 整份工作区的内容指纹：忽略文档创建/更新时间、最近列表与展开态排序差异 */
+function workspaceContent(doc) {
+  const nodes = Object.fromEntries(Object.entries(doc.nodes || {}).map(([id, node]) => [id, documentContent(node)]));
+  const prefs = {
+    expanded: [...(doc.prefs?.expanded || [])].sort(),
+    sort: doc.prefs?.sort || 'custom',
+    listView: !!doc.prefs?.listView,
+  };
+  return JSON.stringify(canonical({ ws: doc.ws, nodes, roots: doc.roots || [], prefs }));
 }
 
 export function recoverCopies(local, remote) {

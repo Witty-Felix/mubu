@@ -30,6 +30,8 @@ function putCache(text, metadata) {
   store.load();
 }
 
+const settle = async (rounds = 5) => { for (let i = 0; i < rounds; i++) await Promise.resolve(); };
+
 function currentText() { return store.get('original').outline[0].text; }
 function editText(text) {
   store.get('original').outline[0].text = text;
@@ -83,10 +85,10 @@ test('保存冲突保留本机草稿，重载后仍可恢复为独立副本', as
   editText('本机草稿');
   store.flush();
   mock.timers.tick(900);
-  await Promise.resolve();
+  await settle();
   assert.equal(store.getStatus(), 'conflict');
   assert.equal(currentText(), '本机草稿');
-  assert.equal(cloud.reads, 1);
+  assert.equal(cloud.reads, 2); // 一次定位 409，一次比对内容
   assert.equal(cloud.writes[0].base, 1);
 
   store.load();
@@ -104,16 +106,34 @@ test('保存冲突保留本机草稿，重载后仍可恢复为独立副本', as
   assert.equal(cloud.inspect().doc.nodes[firstId].outline[0].text, '本机草稿');
 });
 
-test('启动检测到旧基线或缺少基线的草稿时暂停自动上传', async () => {
-  for (const metadata of [{ baseRev: 1 }, {}]) {
-    putCache('上次未同步的草稿', metadata);
-    const cloud = fakeCloud(2, '云端新版本');
-    await attach(cloud).pull(alice);
-    assert.equal(cloud.writes.length, 0);
-    assert.equal(currentText(), '上次未同步的草稿');
-    assert.equal(JSON.parse(cache.get(key)).conflict, true);
-    assert.equal(store.getStatus(), 'conflict');
-  }
+test('升级前的老缓存没有基线：按当前 rev 补传，不误报冲突', async () => {
+  putCache('上次未同步的草稿', {});
+  const cloud = fakeCloud(2, '云端新版本');
+  await attach(cloud).pull(alice);
+  assert.deepEqual(cloud.writes.map(write => write.base), [2]);
+  assert.equal(currentText(), '上次未同步的草稿');
+  assert.equal(cloud.inspect().doc.nodes.original.outline[0].text, '上次未同步的草稿');
+  assert.equal(store.getStatus(), 'saved');
+});
+
+test('基线明确但落后：暂停自动上传，保留草稿', async () => {
+  putCache('上次未同步的草稿', { baseRev: 1 });
+  const cloud = fakeCloud(2, '云端新版本');
+  await attach(cloud).pull(alice);
+  assert.equal(cloud.writes.length, 0);
+  assert.equal(currentText(), '上次未同步的草稿');
+  assert.equal(JSON.parse(cache.get(key)).conflict, true);
+  assert.equal(store.getStatus(), 'conflict');
+});
+
+test('基线落后但内容相同（只是打开过）：采纳云端，不报冲突', async () => {
+  putCache('同样的内容', { baseRev: 1 });
+  const cloud = fakeCloud(2, '同样的内容');
+  await attach(cloud).pull(alice);
+  assert.equal(cloud.writes.length, 0);
+  assert.equal(store.getStatus(), 'saved');
+  assert.equal(store.hasConflict(), false);
+  assert.equal(currentText(), '同样的内容');
 });
 
 test('在途请求只确认已提交版本，随后使用新基线同步下一次编辑', async ({ mock }) => {
