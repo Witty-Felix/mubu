@@ -1,13 +1,13 @@
 ## 仓库结构
 
-- `site/` —— 线上网站（无构建，原生 ES 模块 + CSS）。`site/js/app.js` 是启动/路由/同步入口，视图在 `site/js/views/`，手机与桌面是两套壳。
+- `site/` —— 线上网站（无构建，原生 ES 模块 + CSS）。`site/js/app.js` 是启动/路由/渲染入口，同步在 `site/js/sync.js`，手机编辑交互在 `site/js/mobile-editor.js`，行内格式在 `site/js/rich-text.js`，视图在 `site/js/views/`，手机与桌面是两套壳。
 - `server/` —— `/api/*` 后端（Node + Postgres），部署拓扑见下方 Deploy。
 - `app/` —— Tauri 桌面/安卓旧版，**不再维护，不要改**。
 - `prototype/mubu-app.html` —— 界面原型，改 UI 前先看它。
 
 ## 命令
 
-改完代码跑 `npm run check`（语法 + 资源绝对路径 + 断点/色板/写接口头一致性）。本地看效果用 `npm run serve`（带前端路由回落，行为与线上一致）。其余脚本见 `package.json`。
+改完代码跑 `npm run check`（语法 + 资源绝对路径 + 断点/色板/写接口头一致性）。本地看效果用 `npm run serve`（带前端路由回落，行为与线上一致）。回归：`npm run test:route`（路径与双壳）、`npm run test:mobile`（手机阅读/编辑全流程）、`npm run test:sync`（冲突草稿）。其余脚本见 `package.json`。
 
 ## 部署
 

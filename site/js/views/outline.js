@@ -2,6 +2,7 @@ import { hasKids, visibleRows } from '../model.js';
 import { esc } from '../util.js';
 import { HANDLE_ICON } from '../icons.js';
 import { ui } from '../store.js';
+import { renderRichText } from '../rich-text.js';
 
 /**
  * opt.baseLv：聚焦到某个主题后，把它的子主题归一化到第 0 层显示
@@ -10,7 +11,8 @@ import { ui } from '../store.js';
 export function outlineHTML(ol, opt = {}) {
   const base = opt.baseLv || 0;
   const range = opt.range || null;
-  let rows = visibleRows(ol);
+  const editable = opt.editable !== false;
+  let rows = visibleRows(ol, opt.reveal);
   if (range) rows = rows.filter(r => r.i >= range[0] && r.i < range[1]);
 
   // 每行竖线要延伸到的「最后一个可见子孙」在 rows 中的位置
@@ -27,7 +29,7 @@ export function outlineHTML(ol, opt = {}) {
     const withKids = hasKids(ol, i);
     const cls = 'ln'
       + (withKids ? ' has-kids' : '')
-      + (n.collapsed ? ' folded' : '')
+      + (n.collapsed && !opt.reveal?.has(n.id) ? ' folded' : '')
       + (n.done ? ' done' : '')
       + (n.todo ? ' todo' : '')
       + (ui.selLine === n.id ? ' sel' : '');
@@ -35,23 +37,29 @@ export function outlineHTML(ol, opt = {}) {
     let guides = '';
     for (let g = 0; g < d; g++) guides += `<i style="left:calc(${g} * var(--ind) + 7px)"></i>`;
 
-    const txStyle = (n.color ? `color:${n.color};` : '') + (n.mark ? `background:${n.mark};` : '');
-    const fmt = n.fmt ? Object.keys(n.fmt).filter(key => n.fmt[key]).map(key => 'f-' + key).join(' ') : '';
     const showDesc = n.desc || ui.descEdit === i;
+    const expanded = !n.collapsed || !!opt.reveal?.has(n.id);
+    const fold = !withKids ? '' : opt.mobile
+      ? `<button type="button" class="caret" data-act="fold" data-i="${i}" aria-expanded="${expanded}" aria-label="${expanded ? '折叠子主题' : '展开子主题'}"><i></i></button>`
+      : `<span class="caret" data-act="fold" data-i="${i}"><i></i></span>`;
+    const bullet = '<i class="rg"></i><i class="dot"></i><i class="chk"></i>';
+    const bulletAct = n.todo ? 'toggle-done' : withKids && !opt.mobile ? 'fold' : 'none';
+    const bulletHTML = opt.mobile && n.todo
+      ? `<button type="button" class="bul" data-act="toggle-done" data-i="${i}" role="checkbox" aria-label="待办" aria-checked="${!!n.done}">${bullet}</button>`
+      : `<span class="bul" data-act="${bulletAct}" data-i="${i}">${bullet}</span>`;
 
     return `<div class="${cls}" data-nid="${n.id}" data-idx="${i}" data-lv="${n.level}"`
       + ` data-style="${n.style == null ? 3 : n.style}" data-self-end="${lastKid[k]}"`
       + ` style="--d:${d}">`
       + `<span class="gd">${guides}</span>`
       + `<span class="handle" data-act="line-menu" data-i="${i}" title="主题菜单">${HANDLE_ICON}</span>`
-      + (withKids ? `<span class="caret" data-act="fold" data-i="${i}"><i></i></span>` : '')
-      + `<span class="bul" data-act="${withKids ? 'fold' : (n.todo ? 'toggle-done' : 'none')}" data-i="${i}">`
-      + `<i class="rg"></i><i class="dot"></i><i class="chk"></i></span>`
+      + fold
+      + bulletHTML
       + `<div class="ln-body"><div class="tx-wrap">`
       + (n.icon ? `<span class="ln-icon">${esc(n.icon)}</span>` : '')
-      + `<span class="tx ${fmt}" contenteditable="true" spellcheck="false" style="${txStyle}">${esc(n.text)}</span>`
+      + `<span class="tx" contenteditable="${editable}" spellcheck="false">${renderRichText(n)}</span>`
       + `</div>`
-      + (showDesc ? `<div class="tx-desc" contenteditable="true" spellcheck="false" data-desc="${i}">${esc(n.desc || '')}</div>` : '')
+      + (showDesc ? `<div class="tx-desc" contenteditable="${editable}" spellcheck="false" data-desc="${i}">${esc(n.desc || '')}</div>` : '')
       + `</div></div>`;
   }).join('');
 

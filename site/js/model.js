@@ -21,12 +21,12 @@ export function blockEnd(ol, i) {
 }
 
 /** 折叠态下不可见的行被剔除，但保留原数组下标 */
-export function visibleRows(ol) {
+export function visibleRows(ol, reveal) {
   const out = [];
   for (let i = 0; i < ol.length; i++) {
     const n = ol[i];
     out.push({ n, i });
-    if (n.collapsed) {
+    if (n.collapsed && !reveal?.has(n.id)) {
       let j = i + 1;
       while (j < ol.length && ol[j].level > n.level) j++;
       i = j - 1;
@@ -40,12 +40,71 @@ export function visibleRows(ol) {
  * 若插在这一行紧后面，后面所有内容都会变成新行的子主题，按块尾插入才符合大纲习惯。
  */
 export function insertSibling(ol, i) {
-  const n = ol[i];
-  n.collapsed = false;
-  const at = blockEnd(ol, i);
-  const nn = { id: nid('t'), text: '', level: n.level, done: false, collapsed: false };
-  ol.splice(at, 0, nn);
-  return nn;
+  return insertTopic(ol, i, 'sibling');
+}
+
+export function insertTopic(ol, i, mode = 'sibling') {
+  const node = ol[i];
+  if (node) node.collapsed = false;
+  const at = node ? blockEnd(ol, i) : ol.length;
+  const level = (node?.level || 0) + (node && mode === 'child' ? 1 : 0);
+  const topic = { id: nid('t'), text: '', level, done: false, collapsed: false };
+  ol.splice(at, 0, topic);
+  return topic;
+}
+
+/**
+ * 光标处拆分：后半句成为紧随其后的一条同级主题。
+ * 紧贴原行插入，原行的子主题自然改挂到新行，视觉顺序才是「前半句 / 后半句 + 子主题」。
+ */
+export function splitTopic(ol, i) {
+  const node = ol[i];
+  const topic = { id: nid('t'), text: '', level: node.level, done: false, collapsed: false };
+  ol.splice(i + 1, 0, topic);
+  return topic;
+}
+
+export function insertPastedTopics(ol, i, rows) {
+  const node = ol[i];
+  const topics = rows.map(({ text, depth }) => ({
+    id: nid('t'), text, level: node.level + depth, done: false, collapsed: false,
+  }));
+  // 含缩进的粘贴内容作为同级块插入，保留原主题已有的子树。
+  ol.splice(blockEnd(ol, i), 0, ...topics);
+  return topics.at(-1);
+}
+
+export function parsePastedTopics(text) {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n').filter(line => line.trim());
+  if (lines.length < 2) return [];
+  const widths = lines.map(line => line.match(/^[ \t]*/)[0].replace(/\t/g, '    ').length);
+  const base = Math.min(...widths);
+  const stack = [base];
+  return lines.map((line, i) => {
+    const width = i === 0 ? base : widths[i];
+    while (stack.length > 1 && width < stack.at(-1)) stack.pop();
+    if (width > stack.at(-1)) stack.push(width);
+    const text = line.trimStart().replace(/^(?:[-+*•]|\d+[.)])\s+/, '');
+    return { text, depth: stack.length - 1 };
+  });
+}
+
+export function toggleTopicTodo(node) {
+  node.todo = !node.todo;
+  if (!node.todo) node.done = false;
+}
+
+export function setTopicStyle(node, value) {
+  if (Number.isInteger(value) && value >= 0 && value <= 3) node.style = value;
+}
+
+export function setTopicFormat(node, key, value) {
+  if (key === 'color' || key === 'mark') {
+    if (value) node[key] = value;
+    else delete node[key];
+  } else if (['bold', 'italic', 'underline', 'strike'].includes(key)) {
+    node.fmt = { ...node.fmt, [key]: !!value };
+  }
 }
 
 /** 只允许降一级到「上一个同级 + 1」，升一级到 0 */
@@ -74,6 +133,15 @@ export function removeAt(ol, i) {
 }
 
 /** 整块上移/下移，与同级兄弟交换 */
+export function canMoveBlock(ol, i, dir) {
+  const node = ol[i];
+  if (!node || (dir !== -1 && dir !== 1)) return false;
+  if (dir > 0) return ol[blockEnd(ol, i)]?.level === node.level;
+  let previous = i - 1;
+  while (previous >= 0 && ol[previous].level > node.level) previous--;
+  return ol[previous]?.level === node.level;
+}
+
 export function moveBlock(ol, i, dir) {
   const lv = ol[i].level;
   const end = blockEnd(ol, i);

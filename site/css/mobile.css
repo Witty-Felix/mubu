@@ -315,3 +315,89 @@
 
 /* 文档顶栏的同步状态 */
 .mi-sync{font-size:10.5px;color:#B4B5BC;margin-right:4px;}
+
+/* ---------- 文档编辑：阅读 / 编辑双态 ---------- */
+/* 软键盘弹出时用 visualViewport 的可见高度，保证工具栏贴在键盘上沿 */
+.mi--doc{height:calc(100% - var(--mi-keyboard-inset,0px));}
+.mi--reading .mi-title{padding-bottom:12px;}
+.mi-ol .tx:focus-visible,.mi-title:focus-visible,.tx-desc:focus-visible{outline:none;}
+.mi--reading .mi-doc-body{padding-bottom:calc(18px + env(safe-area-inset-bottom,0));}
+.mi--editing .mi-doc-body{padding-bottom:10px;}
+
+/* 顶栏「编辑」入口 */
+.mi-edit{
+  height:29px;padding:0 12px 0 9px;border-radius:15px;background:#17181D;color:#fff;
+  font-size:11.5px;font-weight:500;display:inline-flex;align-items:center;gap:4px;
+}
+.mi-edit:active{background:#000;}
+.mi-ib:disabled,.mi-edit:disabled,.mi-fmt button:disabled,.mi-ops button:disabled,
+.mi-doc-panel button:disabled{opacity:.32;}
+.mi-flip-x{transform:scaleX(-1);}
+.mi-flip-y{display:inline-flex;transform:scaleY(-1);}
+
+/* 文档内查找 */
+.mi-doc-find{
+  flex:0 0 auto;display:flex;align-items:center;gap:4px;
+  padding:6px 8px 8px;border-bottom:1px solid #F2F2F6;background:#fff;
+}
+.mi-find-field{
+  flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;
+  height:34px;padding:0 10px;border-radius:9px;background:#F5F5F8;color:#8B8C95;
+}
+.mi-find-field input{
+  flex:1 1 auto;min-width:0;border:0;background:transparent;outline:none;
+  font-size:13px;color:#17181C;
+}
+.mi-find-field input::-webkit-search-cancel-button{display:none;}
+.mi-find-status{min-width:44px;text-align:right;font-size:10.5px;color:#9B9CA4;font-variant-numeric:tabular-nums;}
+.mi-doc-find .mi-ib{width:32px;height:32px;}
+
+::highlight(mubu-find){background:#FFF0B3;color:#111216;}
+::highlight(mubu-find-current){background:#FFD24D;color:#111216;}
+.ln.m-find-current .tx{text-decoration:underline;text-decoration-color:#E3A008;text-underline-offset:3px;}
+
+/* 行内操作热区：视觉不变，点击区域放大 */
+.mi-ol .caret{
+  right:-2px;width:30px;height:max(32px,var(--lh));opacity:1;
+}
+.mi-ol .caret i{border-top-width:4.4px;border-left-width:3.4px;border-right-width:3.4px;}
+.mi-ol .bul{
+  width:26px;height:max(30px,var(--lh));display:grid;place-items:center;
+}
+.mi-ol .ln.m-active{background:rgba(17,18,22,.035);border-radius:6px;}
+.mi-ol .ln.m-active .tx{color:#111216;}
+.mi--reading .mi-ol .tx{cursor:text;}
+
+/* 行内面板：贴在格式栏上方 */
+.mi-doc-panel{
+  flex:0 0 auto;max-height:44dvh;overflow-y:auto;
+  padding:10px 12px 12px;border-top:1px solid #EFEFF3;background:#FCFCFD;
+  animation:miPanelIn .16s ease;
+}
+@keyframes miPanelIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.mi-doc-panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;}
+.mi-doc-panel-head b{font-size:12px;font-weight:600;color:#17181C;letter-spacing:-.005em;}
+.mi-doc-panel-head .mi-ib{width:28px;height:28px;}
+.mi-panel-hint{margin:0 0 9px;font-size:11.5px;line-height:1.5;color:#77787F;}
+.mi-palette{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;}
+.mi-palette button{
+  height:34px;border-radius:8px;display:grid;place-items:center;background:#F4F4F7;
+}
+.mi-palette button[aria-pressed="true"]{background:#E6E6EE;box-shadow:inset 0 0 0 1.5px #17181D;}
+.mi-swatch{
+  width:20px;height:20px;border-radius:50%;background:var(--mi-swatch,#fff);
+  box-shadow:inset 0 0 0 1px rgba(17,18,22,.12);
+}
+.mi-panel-clear{
+  margin-top:9px;height:32px;padding:0 12px;border-radius:8px;
+  font-size:11.5px;color:#4A4B53;background:#F1F1F5;
+}
+.mi-panel-clear[aria-pressed="true"]{background:#E6E6EE;color:#17181C;}
+.mi-panel-choices{display:flex;flex-wrap:wrap;gap:7px;}
+.mi-panel-choices button{
+  height:34px;padding:0 12px;border-radius:8px;font-size:12px;color:#2B2C33;background:#F1F1F5;
+  display:inline-flex;align-items:center;gap:5px;
+}
+.mi-panel-choices button[aria-pressed="true"]{background:#17181D;color:#fff;}
+.mi-panel-choices button.danger{color:#B23A3A;background:#FBEFEF;}
+.mi-panel-choices button svg{width:14px;height:14px;}

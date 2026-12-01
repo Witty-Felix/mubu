@@ -11,7 +11,10 @@ import { fixGuides } from './views/outline.js';
 import { mobileHTML, tplByKey, tplOutline } from './views/mobile.js';
 import { authHTML, splashHTML } from './views/auth.js';
 import { cloud } from './cloud.js';
-import { BP_MOBILE, BP_DRAWER, QUICK_COLORS, DEFAULT_MARK, STYLE_CYCLE } from './constants.js';
+import { BP_MOBILE, BP_DRAWER } from './constants.js';
+import { createMobileEditor } from './mobile-editor.js';
+import { createSync } from './sync.js';
+import { readEditorText, updateRichText } from './rich-text.js';
 import { session } from './session.js';
 import {
   newMenuHTML, sortMenuHTML, levelMenuHTML, nodeMenuHTML,
@@ -20,6 +23,7 @@ import {
 
 const root = $('#app');
 const MOBILE = window.matchMedia(`(max-width: ${BP_MOBILE}px)`);
+const mobileEditor = createMobileEditor({ root, ui, current: () => get(ui.openId), render, touch, toast });
 let lastDocId = '';
 let toastTimer = null;
 
@@ -134,7 +138,7 @@ function render() {
     ui.lineMenu = null;
     ui.selLine = null;
     ui.descEdit = null;
-    ui.mLine = null;
+    mobileEditor.reset();
     if (docId) ui.focusId = null;
   }
   lastDocId = docId;
@@ -144,6 +148,7 @@ function render() {
   if (MOBILE.matches) {
     root.innerHTML = mobileHTML(route) + (ui.search ? searchHTML() : '');
     afterRender(route);
+    mobileEditor.mount();
     return;
   }
 
@@ -361,13 +366,6 @@ function mobileBack() {
   go('/');
 }
 
-function activeLine() {
-  const doc = get(ui.openId);
-  if (!doc || ui.mLine == null) return null;
-  const node = doc.outline[ui.mLine];
-  return node ? { i: ui.mLine, node } : null;
-}
-
 function exportJSON() {
   const payload = {
     v: 1, ws: state.ws, nodes: state.nodes, roots: state.roots,
@@ -386,6 +384,7 @@ function exportJSON() {
 /* ---------------- 点击 ---------------- */
 document.addEventListener('click', (e) => {
   const actEl = e.target.closest('[data-act]');
+  if (MOBILE.matches && mobileEditor.click(e, actEl)) return;
 
   // 点空白处收起弹层
   if (!e.target.closest('.pm') && !e.target.closest('.menu') && !e.target.closest('.lm')
@@ -671,73 +670,13 @@ document.addEventListener('click', (e) => {
     case 'm-prompt-cancel': ui.mPrompt = null; render(); return;
     case 'm-prompt-ok': confirmPrompt(); return;
 
-    case 'm-fmt': {
-      const a = activeLine();
-      if (!a) { toast('先点一行主题'); return; }
-      a.node.fmt = a.node.fmt || {};
-      a.node.fmt[actEl.dataset.f] = !a.node.fmt[actEl.dataset.f];
-      commit(a.node.id);
-      return;
-    }
-    case 'm-mark': {
-      const a = activeLine();
-      if (!a) { toast('先点一行主题'); return; }
-      if (a.node.mark) delete a.node.mark;
-      else a.node.mark = DEFAULT_MARK;
-      commit(a.node.id);
-      return;
-    }
-    case 'm-color': {
-      const a = activeLine();
-      if (!a) { toast('先点一行主题'); return; }
-      const pos = QUICK_COLORS.indexOf(a.node.color);
-      if (pos === -1 || pos === QUICK_COLORS.length - 1) delete a.node.color;
-      else a.node.color = QUICK_COLORS[pos + 1];
-      commit(a.node.id);
-      return;
-    }
-    case 'm-style': {
-      const a = activeLine();
-      if (!a) { toast('先点一行主题'); return; }
-      const cur0 = a.node.style == null ? 3 : a.node.style;
-      a.node.style = STYLE_CYCLE[cur0];
-      commit(a.node.id);
-      return;
-    }
-    case 'm-indent':
-    case 'm-outdent': {
-      const a = activeLine();
-      if (!a) { toast('先点一行主题'); return; }
-      model.setIndent(get(ui.openId).outline, a.i, act === 'm-indent' ? 1 : -1);
-      commit(a.node.id);
-      return;
-    }
-    case 'm-todo': {
-      const a = activeLine();
-      if (!a) { toast('先点一行主题'); return; }
-      a.node.todo = !a.node.todo;
-      if (!a.node.todo) a.node.done = false;
-      commit(a.node.id);
-      return;
-    }
-    case 'm-del': {
-      const a = activeLine();
-      if (!a) { toast('先点一行主题'); return; }
-      const next = model.removeAt(get(ui.openId).outline, a.i);
-      ui.mLine = null;
-      commit(next);
-      return;
-    }
-    case 'm-blur':
-      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-      return;
     case 'm-add-node': {
       const doc = get(ui.openId);
       if (!doc) return;
-      const nn = { id: model.nid('t'), text: '', level: 0, done: false, collapsed: false };
-      doc.outline.push(nn);
+      const nn = model.insertTopic(doc.outline, -1);
       touch(doc.id);
-      save();
+      ui.mEditing = true;
+      ui.mLine = nn.id;
       ui.pendingFocus = nn.id;
       ui.mScroll = 0;
       go(`/doc/${doc.id}`);
@@ -819,7 +758,14 @@ function closeSearch(id) {
 }
 
 /* ---------------- 输入 ---------------- */
+document.addEventListener('compositionstart', mobileEditor.composition);
+document.addEventListener('compositionend', mobileEditor.composition);
+document.addEventListener('beforeinput', mobileEditor.beforeInput);
+document.addEventListener('paste', mobileEditor.paste);
+document.addEventListener('mousedown', mobileEditor.keepFocus);
+document.addEventListener('selectionchange', mobileEditor.selectionChanged);
 document.addEventListener('input', (e) => {
+  if (mobileEditor.input(e)) return;
   const t = e.target;
   if (!t.dataset && !t.classList) return;
 
@@ -860,12 +806,13 @@ document.addEventListener('input', (e) => {
   if (t.classList.contains('tx')) {
     const line = t.closest('.ln');
     const n = cur().outline[+line.dataset.idx];
-    if (n) { n.text = readText(t); touch(ui.openId); }
+    if (n) { updateRichText(n, readEditorText(t)); touch(ui.openId); }
   }
 });
 
 /* ---------------- 键盘 ---------------- */
 document.addEventListener('keydown', (e) => {
+  if (e.isComposing || e.keyCode === 229 || mobileEditor.keydown(e)) return;
   const meta = e.ctrlKey || e.metaKey;
 
   if (meta && e.key.toLowerCase() === 'k') {
@@ -927,12 +874,6 @@ document.addEventListener('keydown', (e) => {
     t.click();
     return;
   }
-  // 移动端标题是单行，回车直接收键盘
-  if (t.classList && t.classList.contains('mi-title') && e.key === 'Enter') {
-    e.preventDefault();
-    t.blur();
-    return;
-  }
   if (!t.classList || !t.classList.contains('tx')) return;
   const line = t.closest('.ln');
   if (!line) return;
@@ -985,13 +926,7 @@ document.addEventListener('scroll', (e) => {
   if (e.target.classList && e.target.classList.contains('mi-doc-body')) ui.mScroll = e.target.scrollTop;
 }, true);
 
-/* 记下正在编辑的主题，移动端底部工具栏作用于它 */
-document.addEventListener('focusin', (e) => {
-  const t = e.target;
-  if (!t.classList || !t.classList.contains('tx')) return;
-  const line = t.closest('.ln');
-  if (line) ui.mLine = +line.dataset.idx;
-});
+document.addEventListener('focusin', mobileEditor.focus);
 
 /* 右键：侧栏与列表里的节点直接出菜单 */
 document.addEventListener('contextmenu', (e) => {
@@ -1067,8 +1002,9 @@ window.addEventListener('hashchange', () => {
   closeAllPopovers();
   render();
 });
+window.addEventListener('pagehide', store.flush);
 window.addEventListener('beforeunload', store.flush);
-window.addEventListener('online', () => { if (session.user) schedulePush(); });
+window.addEventListener('online', () => { if (session.user) void reconnect(); });
 window.addEventListener('resize', () => {
   const had = ui.drawer || ui.lineMenu || ui.newMenu || ui.sortMenu || ui.levelMenu || ui.nodeMenu;
   closeAllPopovers();
@@ -1081,20 +1017,6 @@ MOBILE.addEventListener('change', () => {
   render();
 });
 
-store.onSaveStatus((status) => {
-  const el = root.querySelector('[data-saved]');
-  const label = status === 'saving' ? '保存中…'
-    : status === 'offline' ? '未同步'
-    : status === 'error' ? '未保存'
-    : '已保存';
-  if (el) {
-    el.textContent = label;
-    el.classList.toggle('busy', status === 'saving');
-  }
-  const mMeta = root.querySelector('[data-sync]');
-  if (mMeta) mMeta.textContent = status === 'saving' ? '同步中' : status === 'offline' ? '未同步' : '';
-});
-
 /* ---------------- 登录页 ---------------- */
 function renderAuth(mode) {
   if (mode) session.mode = mode;
@@ -1104,95 +1026,108 @@ function renderAuth(mode) {
 }
 
 /* ---------------- 与服务器同步 ---------------- */
-let syncing = false;
-let dirty = false;
-let syncTimer = null;
+const sync = createSync(cloud, {
+  currentUser: () => session.user,
+  onExpired: () => {
+    session.user = null;
+    session.error = '登录过期，请重新登录';
+    renderAuth('login');
+  },
+});
+const pullInto = sync.pull;
+store.onFlush(sync.schedule);
 
-function schedulePush() {
-  if (!session.user) return;
-  dirty = true;
-  clearTimeout(syncTimer);
-  syncTimer = setTimeout(() => pushNow(), 900);
+const syncFeedback = document.createElement('aside');
+syncFeedback.className = 'sync-feedback';
+syncFeedback.setAttribute('aria-label', '同步状态');
+syncFeedback.hidden = true;
+syncFeedback.innerHTML = `<p role="status" aria-live="polite"></p>
+  <div class="sync-actions" data-conflict-actions hidden>
+    <small>有差异的本机文档会保存为独立副本。JSON 备份包含本机文件夹结构。</small>
+    <button type="button" data-export-draft>导出本机 JSON</button>
+    <button type="button" data-recover-draft>恢复文档副本</button>
+  </div>
+  <button type="button" data-retry-sync hidden>重试同步</button>`;
+root.before(syncFeedback);
+const syncMessage = syncFeedback.querySelector('[role="status"]');
+const recoverButton = syncFeedback.querySelector('[data-recover-draft]');
+
+function updateSyncStatus(status = store.getStatus()) {
+  const conflict = status === 'conflict';
+  const offline = status === 'offline';
+  const saving = status === 'saving';
+  const label = conflict ? '同步冲突' : offline ? '未同步' : saving ? '保存中…' : '已保存';
+  const desktop = root.querySelector('[data-saved]');
+  const mobile = root.querySelector('[data-sync]');
+  if (desktop) {
+    desktop.textContent = label;
+    desktop.classList.toggle('busy', saving);
+  }
+  if (mobile) mobile.textContent = saving ? '同步中' : conflict || offline ? label : '';
+  syncFeedback.hidden = !session.user || !(conflict || offline);
+  document.body.classList.toggle('has-sync-feedback', !syncFeedback.hidden);
+  syncFeedback.querySelector('[data-conflict-actions]').hidden = !conflict;
+  syncFeedback.querySelector('[data-retry-sync]').hidden = !offline;
 }
 
-async function pushNow() {
-  if (!session.user) return;
-  if (syncing) { dirty = true; return; }
-  syncing = true;
-  const doc = store.serialize();
+store.onSaveStatus((status) => {
+  syncMessage.textContent = status === 'conflict' ? '同步发生冲突，本机草稿已保留。'
+    : status === 'offline' ? '暂时无法同步，编辑会保存在本机。' : '';
+  updateSyncStatus(status);
+});
+new MutationObserver(() => updateSyncStatus()).observe(root, { childList: true });
+
+syncFeedback.querySelector('[data-export-draft]').addEventListener('click', () => {
+  const json = JSON.stringify(store.workspaceDoc(), null, 2);
+  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  const link = Object.assign(document.createElement('a'), { href: url, download: '幕布本机草稿.json' });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+syncFeedback.querySelector('[data-retry-sync]').addEventListener('click', () => void reconnect());
+recoverButton.addEventListener('click', async () => {
+  recoverButton.disabled = true;
+  syncMessage.textContent = '正在读取云端版本…';
   try {
-    const res = await cloud.put(doc, session.rev);
-    session.rev = res.rev;
-    session.offline = false;
-    store.markPending(false);
-    store.setStatus('saved');
-  } catch (err) {
-    if (err.status === 409) {
-      // 另一处先写了：拉最新覆盖，宁可丢这次改动也不制造分叉
-      const remote = await cloud.state().catch(() => null);
-      if (remote && remote.rev > 0) {
-        session.rev = remote.rev;
-        store.applyDoc({ ...remote.doc, owner: session.user.id });
-        store.markPending(false);
-        store.setStatus('saved');
-        render();
-        toast('另一处改过，已同步到最新');
-      } else {
-        session.offline = true;
-        store.setStatus('offline');
-      }
-    } else if (err.status === 401) {
-      session.user = null;
-      renderAuth('login');
-      toast('登录过期，请重新登录');
-    } else {
-      session.offline = true;
-      store.setStatus('offline');
-    }
+    if (!sync.ready()) await reconnect();
+    const result = await sync.recover();
+    if (!result) throw new Error('无法确认当前账号');
+    if (result.firstId) go(`/doc/${result.firstId}`);
+    else render();
+    toast(result.count ? `已创建 ${result.count} 篇本机草稿副本` : '已载入云端工作区');
+  } catch {
+    syncMessage.textContent = '暂时无法恢复，草稿仍保留在本机。';
   } finally {
-    syncing = false;
-    if (dirty) { dirty = false; schedulePush(); }
+    recoverButton.disabled = false;
   }
+});
+
+let reconnecting = null;
+function reconnect() {
+  if (sync.ready()) { sync.schedule(); return Promise.resolve(); }
+  if (!session.user) return Promise.resolve();
+  reconnecting ??= resumeSync().finally(() => { reconnecting = null; });
+  return reconnecting;
 }
 
-/** 登录后取服务器上的数据；服务器为空时把本机这份当初始内容推上去 */
-async function pullInto(user) {
-  const remote = await cloud.state();
-  const cachedOwner = store.getOwner();
-  const localPending = store.hasPending();
-
-  if (remote.rev > 0) {
-    session.rev = remote.rev;
-    store.setOwner(user.id);
-    // 上次关页前有改动没推出去：先把本机这份补传，再继续
-    if (localPending && cachedOwner === user.id) {
-      await pushNow();
-      if (session.rev > remote.rev) toast('上次未同步的改动已补传');
-      return;
-    }
-    store.applyDoc({ ...remote.doc, owner: user.id });
+async function resumeSync() {
+  const previous = session.user;
+  if (sync.active()) {
+    await pullInto(previous);
+    startApp();
     return;
   }
-
-  if (!cachedOwner || cachedOwner === user.id) {
-    store.setOwner(user.id);
-    session.rev = 0;
-    await pushNow();
-    return;
-  }
-
-  // 本机缓存属于别的账号：丢掉，用空白示例起步
-  store.clearCache();
-  const { buildSeed } = await import('./seed.js');
-  store.applyDoc({ ...buildSeed(), owner: user.id });
-  store.setOwner(user.id);
-  session.rev = 0;
-  await pushNow();
+  let me;
+  try { me = await cloud.me(); } catch { return; }
+  if (session.user !== previous) return;
+  session.user = me.user;
+  if (!me.user) { renderAuth('login'); return; }
+  await pullInto(me.user);
+  startApp();
 }
 
 function startApp() {
-  store.onFlush(schedulePush);
-  render();
+  if (session.user) render();
 }
 
 /* 老链接 /#/doc/d7 → /doc/d7 */
@@ -1211,23 +1146,17 @@ async function boot() {
   let me;
   try {
     me = await cloud.me();
-  } catch (err) {
-    // 服务器连不上：先按离线模式用本地缓存，改动会显示「未同步」
-    session.offline = true;
+  } catch {
     session.user = { id: store.getOwner() || 'local', email: '离线模式' };
+    store.setStatus(store.hasConflict() ? 'conflict' : 'offline');
     startApp();
-    toast('连不上服务器，改动只存本机');
     return;
   }
 
   if (!me.user) { session.user = null; renderAuth('login'); return; }
 
   session.user = me.user;
-  try {
-    await pullInto(me.user);
-  } catch (err) {
-    session.offline = true;
-  }
+  await pullInto(me.user);
   startApp();
 }
 

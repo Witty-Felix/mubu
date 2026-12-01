@@ -38,6 +38,10 @@ export const ui = {
   mPrompt: null,
   mLine: null,
   mScroll: 0,
+  mEditing: false,
+  mPanel: null,
+  mFind: null,
+  mHistory: { undo: false, redo: false },
 };
 
 /* ---------- 读 ---------- */
@@ -128,48 +132,69 @@ export function toggleExpanded(id) {
 }
 
 /* ---------- 持久化 ---------- */
-/* 本地只当缓存：真正的事实放在服务器，owner 用来区分是谁的缓存 */
 let timer = null;
 let status = 'idle';
 let statusListener = null;
 let flushHook = null;
 let owner = null;
 let frozen = false;
-/* 有改动还没确认送到服务器：退出前没推完时，下次启动要以本机为准 */
 let pendingSend = false;
+let baseRev = null;
+let generation = 0;
+let conflict = false;
+
+export const getStatus = () => status;
+export const getBaseRev = () => baseRev;
+export const getGeneration = () => generation;
+export const getOwner = () => owner;
+export const hasPending = () => pendingSend;
+export const hasConflict = () => conflict;
 
 export function onSaveStatus(fn) { statusListener = fn; }
 export function onFlush(fn) { flushHook = fn; }
 
-function emit() { if (statusListener) statusListener(status); }
-
 export function setStatus(next) {
+  if (next === status) return;
   status = next;
-  emit();
+  statusListener?.(status);
 }
 
-export function getOwner() { return owner; }
-
-export function serialize() {
-  return {
-    v: 1, owner, ws: state.ws, nodes: state.nodes, roots: state.roots,
-    recent: state.recent, prefs: state.prefs, savedAt: Date.now(),
-    pending: pendingSend,
-  };
+export function workspaceDoc() {
+  const { ws, nodes, roots, recent, prefs } = state;
+  return { v: 1, ws, nodes, roots, recent, prefs };
 }
 
-export const hasPending = () => pendingSend;
+function serialize() {
+  return { ...workspaceDoc(), owner, savedAt: Date.now(), pending: pendingSend, baseRev, conflict };
+}
 
-/** 记录「待送出」并把这份状态落到缓存，供下次启动判断谁更新 */
-export function markPending(value) {
-  pendingSend = !!value;
-  try { localStorage.setItem(KEY, JSON.stringify(serialize())); } catch {}
+function draftKey(id) { return `${KEY}.draft.${id}`; }
+
+function writeCache(key = KEY) {
+  try {
+    localStorage.setItem(key, JSON.stringify(serialize()));
+    return true;
+  } catch (err) {
+    console.warn('本地缓存写入失败', err);
+    return false;
+  }
+}
+
+function readCache(key) {
+  try {
+    const data = JSON.parse(localStorage.getItem(key));
+    if (data?.v === 1 && data.nodes) return data;
+  } catch (err) {
+    console.warn('本地缓存读取失败', err);
+  }
+  return null;
 }
 
 export function save() {
   if (frozen) return;
-  status = 'saving';
-  emit();
+  generation += 1;
+  pendingSend = true;
+  if (!conflict && status !== 'offline') setStatus('saving');
   clearTimeout(timer);
   timer = setTimeout(flush, 320);
 }
@@ -177,36 +202,63 @@ export function save() {
 export function flush() {
   clearTimeout(timer);
   timer = null;
-  if (frozen) return;
-  pendingSend = true;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(serialize()));
-  } catch (err) {
-    console.warn('本地缓存写入失败', err);
-  }
-  emit();
-  if (flushHook) flushHook();
+  if (frozen || !pendingSend) return;
+  writeCache();
+  flushHook?.();
 }
 
-/** 读缓存；返回缓存里的 owner（没有缓存返回 null） */
+function useCache(data) {
+  clearTimeout(timer);
+  timer = null;
+  generation += 1;
+  owner = data?.owner || null;
+  pendingSend = !!data?.pending;
+  baseRev = Number.isInteger(data?.baseRev) && data.baseRev >= 0 ? data.baseRev : null;
+  conflict = pendingSend && !!data?.conflict;
+  applyDoc(data || buildSeed());
+}
+
 export function load() {
-  let data = null;
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) data = JSON.parse(raw);
-  } catch (err) {
-    console.warn('本地缓存损坏，已丢弃', err);
+  frozen = false;
+  useCache(readCache(KEY));
+}
+
+export function useAccount(id) {
+  if (id === owner) return;
+  if (owner && pendingSend) writeCache(draftKey(owner));
+  const parked = readCache(draftKey(id));
+  if (parked || owner) useCache(parked);
+  owner = id;
+}
+
+export function adoptWorkspace(doc, rev, pending = false) {
+  clearTimeout(timer);
+  timer = null;
+  generation += 1;
+  applyDoc(doc);
+  baseRev = rev;
+  pendingSend = pending;
+  conflict = false;
+  if (writeCache() && owner) {
+    try { localStorage.removeItem(draftKey(owner)); } catch {}
   }
-  if (!data || data.v !== 1 || !data.nodes) {
-    data = buildSeed();
-    owner = null;
-    pendingSend = false;
-  } else {
-    owner = data.owner || null;
-    pendingSend = !!data.pending;
+  setStatus(pending ? 'saving' : 'saved');
+}
+
+export function confirmPush(rev, submittedGeneration) {
+  baseRev = rev;
+  pendingSend = generation !== submittedGeneration;
+  if (writeCache() && owner) {
+    try { localStorage.removeItem(draftKey(owner)); } catch {}
   }
-  applyDoc(data);
-  return owner;
+  setStatus(pendingSend ? 'saving' : 'saved');
+}
+
+export function retainConflict() {
+  pendingSend = true;
+  conflict = true;
+  writeCache();
+  setStatus('conflict');
 }
 
 /** 用一份完整文档替换当前状态（来自服务器或缓存） */
@@ -223,15 +275,13 @@ export function applyDoc(doc) {
     sort: (doc.prefs && doc.prefs.sort) || 'custom',
     listView: !!(doc.prefs && doc.prefs.listView),
   };
-  if (doc.owner !== undefined) owner = doc.owner;
 }
 
-export function setOwner(id) { owner = id; }
-
 export function clearCache() {
-  // 退出登录：先冻住，避免 beforeunload 的 flush 又把缓存写回去
   frozen = true;
   clearTimeout(timer);
+  if (pendingSend && !writeCache(owner ? draftKey(owner) : KEY)) return;
+  if (pendingSend && !owner) return;
   try { localStorage.removeItem(KEY); } catch {}
   owner = null;
 }
