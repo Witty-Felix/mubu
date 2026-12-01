@@ -1,3 +1,22 @@
+## 仓库结构
+
+- `site/` —— 线上网站（无构建，原生 ES 模块 + CSS）。`site/js/app.js` 是启动/路由/同步入口，视图在 `site/js/views/`，手机与桌面是两套壳。
+- `server/` —— `/api/*` 后端（Node + Postgres），部署拓扑见下方 Deploy。
+- `app/` —— Tauri 桌面/安卓旧版，**不再维护，不要改**。
+- `prototype/mubu-app.html` —— 界面原型，改 UI 前先看它。
+
+## 命令
+
+改完代码跑 `npm run check`（语法 + 资源绝对路径 + 断点/色板/写接口头一致性）。本地看效果用 `npm run serve`（带前端路由回落，行为与线上一致）。其余脚本见 `package.json`。
+
+## 部署
+
+线上是阿里云 ECS 上的 Docker，不是托管平台；改前端、改接口、改 nginx、备份、回滚的具体命令都在 `docs/deploy.md`。动生产之前先读它。
+
+## 规范
+
+`CODING_STANDARDS.md` 是 review 时看的判断题（分层、数据流、移动端）。机械规则已进 `npm run check`，不用手写。
+
 ## Agent skills
 
 ### Issue tracker

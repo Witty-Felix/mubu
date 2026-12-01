@@ -1,0 +1,12 @@
+{
+  "name": "mubu-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node tools/check.mjs",
+    "test": "node server/test/run.js",
+    "serve": "node site/tools/serve.mjs",
+    "test:route": "node tools/tests/route.mjs",
+    "deploy": "bash site/deploy.sh"
+  }
+}
