@@ -1,0 +1,127 @@
+/* 大纲：缩进导引线、圆点、折叠、待办、行内格式 */
+
+.ol{margin-top:26px;--ind:24px;--lh:26px;}
+.ln{
+  position:relative;display:flex;align-items:flex-start;
+  padding-left:calc(var(--d) * var(--ind));
+  min-height:var(--lh);
+  --cx:calc((var(--d) - 1) * var(--ind) + 7.5px);
+}
+.ln[data-lv="0"]{margin-top:8px;--cx:calc(8px - var(--ind));}
+.ol > .ln:first-child{margin-top:0;}
+
+.gd{position:absolute;inset:0;pointer-events:none;z-index:0;}
+.gd i{position:absolute;top:0;bottom:0;width:1px;background:var(--line-3);}
+
+/* 有子节点的行，竖线从圆点下方延伸到最后一个可见子孙 */
+.ln.has-kids:not(.folded)::after{
+  content:"";position:absolute;width:1px;background:var(--line-3);
+  left:calc(var(--d) * var(--ind) + 7px);
+  top:calc(var(--lh) / 2 + 11px);height:var(--self-h,0);
+}
+
+.bul{
+  position:relative;flex:0 0 15px;width:15px;height:var(--lh);
+  display:grid;place-items:center;cursor:pointer;
+}
+.dot{
+  position:relative;z-index:1;flex:0 0 auto;
+  width:var(--dot,6px);height:var(--dot,6px);
+  border-radius:50%;background:#9A9BA4;display:block;
+  transition:background .12s,opacity .12s;
+}
+.ln.done .dot{background:#E0E1E7;}
+
+.ln.sel::before{
+  content:"";position:absolute;z-index:0;
+  left:calc(var(--d) * var(--ind) - 5px);right:-8px;top:0;bottom:0;
+  background:#EAEAF8;border-radius:4px;
+}
+.ln > .bul,.ln > .ln-body{position:relative;z-index:1;}
+
+.handle{
+  position:absolute;left:calc(var(--cx) - 8px);top:50%;
+  transform:translateY(-50%);
+  width:16px;height:10px;
+  display:grid;place-items:center;color:#BFC0C9;
+  background:#fff;opacity:0;z-index:3;transition:opacity .1s ease;
+}
+.ln.has-kids .handle{left:calc(var(--cx) - 32px);}
+.ln:hover .handle,.ln.sel .handle{opacity:1;}
+.handle:hover{color:#75767E;}
+
+.caret{
+  position:absolute;left:calc(var(--cx) - 6px);top:50%;
+  transform:translateY(-50%);
+  width:12px;height:10px;
+  display:grid;place-items:center;cursor:pointer;
+  background:#fff;opacity:0;z-index:3;transition:opacity .1s ease;
+}
+.caret i{
+  width:0;height:0;
+  border-top:5.5px solid #C4C5CD;
+  border-left:4px solid transparent;border-right:4px solid transparent;
+  transition:transform .14s ease;
+}
+.ln.has-kids:hover .caret{opacity:1;}
+.ln.folded .caret i{transform:rotate(-90deg);}
+
+/* 圆点底盘：仅折叠状态显示，表示此处可展开 */
+.bul .rg{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:16px;height:16px;border-radius:50%;
+  background:#EDEDF2;opacity:0;transition:opacity .12s;
+}
+.ln.has-kids.folded .bul .rg{opacity:1;}
+
+.ln-body{flex:1 1 auto;min-width:0;}
+.tx-wrap{display:flex;align-items:flex-start;gap:5px;}
+.tx{
+  flex:1 1 auto;min-width:0;
+  font-size:13.5px;line-height:var(--lh);color:var(--ink-2);
+  padding:0 4px 0 2px;outline:none;white-space:pre-wrap;word-break:break-word;
+  border-radius:3px;
+}
+.tx:empty::before{content:"";display:inline-block;}
+.ln-icon{flex:0 0 auto;font-size:13px;line-height:var(--lh);}
+.tx-desc{
+  font-size:11.5px;color:var(--ink-4);line-height:1.55;
+  padding:0 4px 2px 2px;margin-top:-3px;outline:none;
+}
+
+/* 标题档位只改字号字重，行高统一走 --lh，竖线才对得上圆点 */
+.ln[data-style="0"]{--lh:40px;}
+.ln[data-style="0"] .tx{font-size:18px;font-weight:700;color:#141518;}
+.ln[data-style="1"]{--lh:36px;}
+.ln[data-style="1"] .tx{font-size:15.5px;font-weight:600;color:#1F2026;}
+.ln[data-style="2"]{--lh:34px;}
+.ln[data-style="2"] .tx{font-size:14px;font-weight:600;color:#26272D;}
+.ln.done .tx{color:#AAABB2;text-decoration:line-through;text-decoration-thickness:1px;}
+.tx.f-bold{font-weight:700;}
+.tx.f-italic{font-style:italic;}
+.tx.f-underline{text-decoration:underline;}
+.tx.f-strike{text-decoration:line-through;}
+
+/* 待办 */
+.chk{
+  display:none;width:11.5px;height:11.5px;border-radius:3px;
+  box-shadow:inset 0 0 0 1.4px #C8C9D2;background:#fff;
+}
+.ln.todo .chk{display:block;}
+.ln.todo .dot{display:none;}
+.ln.todo.done .chk{box-shadow:none;background:var(--accent);position:relative;}
+.ln.todo.done .chk::after{
+  content:"";position:absolute;left:3.2px;top:1.4px;width:3px;height:6px;
+  border:solid #fff;border-width:0 1.5px 1.5px 0;transform:rotate(42deg);
+}
+
+.doc-add{
+  display:flex;align-items:center;gap:6px;
+  height:24px;margin-top:6px;padding-left:15px;
+  font-size:12px;color:var(--ink-4);cursor:pointer;border-radius:4px;width:fit-content;
+}
+.doc-add:hover{color:var(--accent);}
+
+@media (max-width:900px){
+  .ol{--ind:20px;--lh:26px;}
+}

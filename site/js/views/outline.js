@@ -1,0 +1,86 @@
+import { hasKids, visibleRows } from '../model.js';
+import { esc } from '../util.js';
+import { HANDLE_ICON } from '../icons.js';
+import { ui } from '../store.js';
+
+/**
+ * opt.baseLv：聚焦到某个主题后，把它的子主题归一化到第 0 层显示
+ * opt.range ：[start, end) 只渲染这一段
+ */
+export function outlineHTML(ol, opt = {}) {
+  const base = opt.baseLv || 0;
+  const range = opt.range || null;
+  let rows = visibleRows(ol);
+  if (range) rows = rows.filter(r => r.i >= range[0] && r.i < range[1]);
+
+  // 每行竖线要延伸到的「最后一个可见子孙」在 rows 中的位置
+  const lastKid = new Array(rows.length).fill(-1);
+  rows.forEach((r, k) => {
+    for (let j = k + 1; j < rows.length; j++) {
+      if (rows[j].n.level <= r.n.level) break;
+      lastKid[k] = j;
+    }
+  });
+
+  const html = rows.map(({ n, i }, k) => {
+    const d = n.level - base;
+    const withKids = hasKids(ol, i);
+    const cls = 'ln'
+      + (withKids ? ' has-kids' : '')
+      + (n.collapsed ? ' folded' : '')
+      + (n.done ? ' done' : '')
+      + (n.todo ? ' todo' : '')
+      + (ui.selLine === n.id ? ' sel' : '');
+
+    let guides = '';
+    for (let g = 0; g < d; g++) guides += `<i style="left:calc(${g} * var(--ind) + 7px)"></i>`;
+
+    const txStyle = (n.color ? `color:${n.color};` : '') + (n.mark ? `background:${n.mark};` : '');
+    const fmt = n.fmt ? Object.keys(n.fmt).filter(key => n.fmt[key]).map(key => 'f-' + key).join(' ') : '';
+    const showDesc = n.desc || ui.descEdit === i;
+
+    return `<div class="${cls}" data-nid="${n.id}" data-idx="${i}" data-lv="${n.level}"`
+      + ` data-style="${n.style == null ? 3 : n.style}" data-self-end="${lastKid[k]}"`
+      + ` style="--d:${d}">`
+      + `<span class="gd">${guides}</span>`
+      + `<span class="handle" data-act="line-menu" data-i="${i}" title="主题菜单">${HANDLE_ICON}</span>`
+      + (withKids ? `<span class="caret" data-act="fold" data-i="${i}"><i></i></span>` : '')
+      + `<span class="bul" data-act="${withKids ? 'fold' : (n.todo ? 'toggle-done' : 'none')}" data-i="${i}">`
+      + `<i class="rg"></i><i class="dot"></i><i class="chk"></i></span>`
+      + `<div class="ln-body"><div class="tx-wrap">`
+      + (n.icon ? `<span class="ln-icon">${esc(n.icon)}</span>` : '')
+      + `<span class="tx ${fmt}" contenteditable="true" spellcheck="false" style="${txStyle}">${esc(n.text)}</span>`
+      + `</div>`
+      + (showDesc ? `<div class="tx-desc" contenteditable="true" spellcheck="false" data-desc="${i}">${esc(n.desc || '')}</div>` : '')
+      + `</div></div>`;
+  }).join('');
+
+  return `<div class="ol ${opt.cls || ''}" data-list="1">${html}</div>`;
+}
+
+/**
+ * 渲染后实测每条竖线的长度。CSS 无法知道「最后一个子孙的底边」，
+ * 所以按下一行圆点位置反算，保证线两端留白与圆点一致。
+ */
+export function fixGuides(root = document) {
+  root.querySelectorAll('.ol').forEach(olEl => {
+    const rows = Array.from(olEl.children);
+    rows.forEach((r, i) => {
+      if (!r.classList.contains('has-kids') || r.classList.contains('folded')) {
+        r.style.removeProperty('--self-h');
+        return;
+      }
+      const endI = +r.dataset.selfEnd;
+      if (!(endI > i) || !rows[endI]) { r.style.removeProperty('--self-h'); return; }
+      const GAP = 8;
+      const R = 3;
+      const half = parseFloat(getComputedStyle(r).getPropertyValue('--lh')) / 2;
+      const start = half + R + GAP;
+      const next = rows[endI + 1];
+      const endY = next
+        ? next.offsetTop + half - R - GAP
+        : rows[endI].offsetTop + rows[endI].offsetHeight;
+      r.style.setProperty('--self-h', Math.max(0, endY - r.offsetTop - start) + 'px');
+    });
+  });
+}

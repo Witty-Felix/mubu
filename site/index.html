@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>幕布 · 知识库</title>
+<meta name="description" content="大纲笔记与思维导图一体的个人知识库，键盘即可写完一篇文档。">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 18V6l8 7 8-7v12' stroke='%23111' stroke-width='2.2' fill='none' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/outline.css">
+<link rel="stylesheet" href="/css/overlay.css">
+<link rel="stylesheet" href="/css/mobile.css">
+<link rel="stylesheet" href="/css/auth.css">
+</head>
+<body>
+<div id="app" class="app-root"></div>
+<script>
+  // 模块脚本在 file:// 下会被浏览器拦掉，直接给一句可执行的提示
+  if (location.protocol === 'file:') {
+    document.getElementById('app').innerHTML =
+      '<div style="padding:48px;font:14px/1.8 -apple-system,\'PingFang SC\',sans-serif;color:#3A3B40">'
+      + '<b>需要用本地服务器打开</b><br>在 site 目录执行 <code>python -m http.server 5173</code>，'
+      + '再访问 http://127.0.0.1:5173/</div>';
+  }
+</script>
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>
