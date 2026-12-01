@@ -26,14 +26,14 @@ export const link = svg(`<path d="M6.8 9.2a2.6 2.6 0 003.7 0l1.6-1.6a2.6 2.6 0 1
 export const pencil = svg(`<path d="M11.4 2.9l1.7 1.7-7 7L3.5 12l.4-2.6z" ${st}/>`, 15);
 
 /* 列表用的大图标（对齐幕布真实列表） */
-export const fileTile = `<svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true">
+export const fileTile = `<svg width="52" height="52" viewBox="0 0 42 42" aria-hidden="true">
   <rect x="4" y="1.5" width="34" height="39" rx="4" fill="#FCFCFD" stroke="#E2E3E9"/>
   <g fill="#54565E"><circle cx="11.6" cy="9.8" r="1.35"/><circle cx="11.6" cy="15.8" r="1.35"/><circle cx="11.6" cy="21.8" r="1.35"/><circle cx="11.6" cy="27.8" r="1.35"/></g>
   <g fill="none" stroke="#8F9199" stroke-width="1.05" stroke-linecap="round">
     <path d="M15.6 9.8h15"/><path d="M15.6 15.8h6.5M24.1 15.8h6.5"/><path d="M15.6 21.8h15"/><path d="M15.6 27.8h15"/>
   </g></svg>`;
 
-export const folderSolid = `<svg width="46" height="40" viewBox="0 0 46 40" aria-hidden="true">
+export const folderSolid = `<svg width="57.5" height="50" viewBox="0 0 46 40" aria-hidden="true">
   <defs><linearGradient id="gradFolder" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7F808D"/><stop offset="1" stop-color="#70707E"/></linearGradient></defs>
   <path d="M6 2h9q2.6 0 3.2 2.4.5 2 2.8 2H39a5 5 0 015 5V33a5 5 0 01-5 5H7a5 5 0 01-5-5V7a5 5 0 014-5z" fill="#676979"/>
   <path d="M2 9.6H39a5 5 0 015 5V33a5 5 0 01-5 5H7a5 5 0 01-5-5V9.6z" fill="url(#gradFolder)"/></svg>`;

@@ -52,6 +52,7 @@
 }
 .mi-card .more:active{background:#F4F4F7;}
 .mi-card .ico{height:44px;display:grid;place-items:center;}
+.mi-card .ico svg{height:100%;width:auto;max-width:100%;}
 .mi-card .nm{
   margin:9px 0 0;font-size:12px;font-weight:500;line-height:1.42;color:#191A1E;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
@@ -63,7 +64,7 @@
 .mi-empty{
   padding:48px 22px;text-align:center;font-size:12.5px;line-height:1.75;color:#AFB0B8;
 }
-.mi-empty svg{display:block;margin:0 auto 14px;opacity:.45;}
+.mi-empty svg{display:block;margin:0 auto 14px;opacity:.45;width:46px;height:auto;}
 
 /* 模板卡 */
 .mi-tpl{
