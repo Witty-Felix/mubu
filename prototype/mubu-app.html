@@ -164,21 +164,67 @@ input{font:inherit;}
 }
 .sb-ws .cv{color:#9C9DA4;flex:0 0 auto;}
 
+/* 搜索框与新建按钮：两个独立控件并排 */
+.sb-top{position:relative;display:flex;align-items:center;gap:8px;margin:6px 8px 9px;}
 .sb-search{
-  flex:0 0 auto;display:flex;align-items:center;gap:6px;
-  margin:6px 8px 8px;height:28px;padding:0 7px;
-  background:#F1F1F4;border:1px solid transparent;border-radius:6px;
-  color:#9C9DA4;font-size:11px;
+  flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:7px;
+  height:30px;padding:0 9px;
+  background:#fff;border:1px solid #E7E7EA;border-radius:8px;
+  color:#B7B8C0;font-size:11.5px;
 }
-.sb-search:hover{background:#EDEDF1;}
-.sb-search .grow{flex:1 1 auto;}
-.sb-search kbd{font:inherit;font-size:10px;color:#AFAFB6;}
-.sb-ava{
-  width:19px;height:19px;border-radius:50%;flex:0 0 auto;
-  background:linear-gradient(135deg,#C3C8D6,#8C94AB);
-  display:grid;place-items:center;font-size:8.5px;font-weight:700;color:#fff;
+.sb-search:hover{border-color:#DCDCDF;}
+.sb-search svg{flex:0 0 auto;opacity:.8;}
+.sb-ph{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sb-new{
+  flex:0 0 auto;width:30px;height:30px;border-radius:50%;padding:0;border:none;
+  background:#1B1B1D;color:#fff;display:grid;place-items:center;cursor:pointer;
+  transition:background .12s;
 }
+.sb-new:hover{background:#3A3A40;}
+.sb-new svg{width:15px;height:15px;}
 
+/* 弹出菜单：新建 / 排序 */
+.pm{
+  position:absolute;top:32px;right:0;z-index:120;min-width:186px;
+  background:#fff;border-radius:10px;padding:6px;
+  box-shadow:0 14px 34px -12px rgba(16,18,26,.34),0 0 0 .5px rgba(0,0,0,.07);
+}
+.pm-row{
+  display:flex;align-items:center;gap:9px;height:32px;padding:0 9px;
+  border-radius:6px;font-size:12.5px;color:#2E2F35;cursor:pointer;white-space:nowrap;
+}
+.pm-row:hover{background:#F4F4F7;}
+.pm-row .ic2{color:#8E8F97;display:flex;flex:0 0 auto;}
+.pm-row .rd{
+  margin-left:auto;width:13px;height:13px;border-radius:50%;
+  box-shadow:inset 0 0 0 1.3px #D3D4DB;
+}
+.pm-row.on .rd{background:#3B6BE8;box-shadow:none;position:relative;}
+.pm-row.on .rd::after{
+  content:"";position:absolute;left:4.2px;top:2.3px;width:3.4px;height:6.4px;
+  border:solid #fff;border-width:0 1.4px 1.4px 0;transform:rotate(43deg);
+}
+.pm-sep{height:1px;background:#F0F0F3;margin:5px 4px;}
+.sw{
+  margin-left:auto;width:30px;height:17px;border-radius:9px;background:#D9DAE1;
+  position:relative;transition:background .15s;
+}
+.sw::after{
+  content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;
+  border-radius:50%;background:#fff;transition:left .15s;
+}
+.sw.on{background:#3B6BE8;}
+.sw.on::after{left:15px;}
+
+/* 列表视图 */
+.gv-grid.list{grid-template-columns:1fr;gap:1px;}
+.gv-grid.list .gv-item{
+  flex-direction:row;justify-content:flex-start;gap:10px;
+  padding:6px 8px;border-radius:6px;
+}
+.gv-grid.list .gv-ic{width:22px;height:22px;}
+.gv-grid.list .gv-ic svg{height:20px;width:auto;}
+.gv-grid.list .gv-t{text-align:left;-webkit-line-clamp:1;font-size:12.5px;}
 .sb-quick{flex:0 0 auto;padding:0 8px 6px;}
 .sb-q{
   display:flex;align-items:center;gap:7px;height:28px;padding:0 7px;border-radius:5px;
@@ -266,6 +312,7 @@ input{font:inherit;}
   transition:background .12s,color .12s;
 }
 .tb-ic:hover{background:#F3F3F6;color:#33343A;}
+.tb-ic.on{background:#EDEEF6;color:#2A2C36;}
 
 .canvas{flex:1 1 auto;min-height:0;position:relative;overflow:hidden;}
 
@@ -293,37 +340,40 @@ input{font:inherit;}
 .doc-desc:empty::before{content:"添加描述…";color:#D4D5DC;}
 
 /* --- 大纲 --- */
-.ol{margin-top:26px;--ind:24px;--lh:30px;}
+.ol{margin-top:26px;--ind:24px;--lh:26px;}
 .ln{
   position:relative;
   display:flex;align-items:flex-start;
   padding-left:calc(var(--d) * var(--ind));
   min-height:var(--lh);
+  /* 控件锚点：二级及以后正好落在父级竖线上；顶层没有父线，贴在内容最左 */
+  --cx:calc((var(--d) - 1) * var(--ind) + 7.5px);
 }
-.ln[data-lv="0"]{margin-top:12px;}
+.ln[data-lv="0"]{margin-top:8px;--cx:calc(8px - var(--ind));}
 .ln:first-child{margin-top:0;}
 
 .gd{position:absolute;inset:0;pointer-events:none;}
 .gd i{position:absolute;top:0;bottom:0;width:1px;background:#E3E3E9;}
 
-/* 有子节点的行，自己的竖线从圆点下方起 */
+/* 有子节点的行，自己的竖线从圆点下方起，一直延伸到最后一个子孙底部 */
 .ln.has-kids:not(.folded)::after{
   content:"";position:absolute;width:1px;background:#E3E3E9;
-  left:calc(var(--d) * var(--ind) + 7.5px);
-  top:17px;bottom:0;
+  left:calc(var(--d) * var(--ind) + 7px);
+  /* 圆点半径 3px + 留白 8px：与线尾到下一个圆点的间距保持一致 */
+  top:calc(var(--lh) / 2 + 11px);height:var(--self-h, 0);
 }
-.ln[data-lv="0"].has-kids:not(.folded)::after{top:21px;}
 
 .bul{
   position:relative;flex:0 0 15px;width:15px;height:var(--lh);
   display:grid;place-items:center;cursor:pointer;
 }
+/* 圆点：全书层级统一同一尺寸 / 同一灰度，不再随层级或标题样式变化 */
 .dot{
-  position:relative;z-index:1;
-  width:4.6px;height:4.6px;border-radius:50%;background:#ADAEB7;display:block;
+  position:relative;z-index:1;flex:0 0 auto;
+  width:var(--dot,6px);height:var(--dot,6px);
+  border-radius:50%;background:#9A9BA4;display:block;
   transition:background .12s,opacity .12s;
 }
-.ln[data-lv="0"] .dot{width:5px;height:5px;background:#9C9DA6;}
 .ln.done .dot{background:#E0E1E7;}
 
 /* 行选中高亮 */
@@ -332,27 +382,30 @@ input{font:inherit;}
   left:calc(var(--d) * var(--ind) - 5px);right:-8px;top:0;bottom:0;
   background:#EAEAF8;border-radius:4px;
 }
-.ln > *{position:relative;z-index:1;}
-
-/* 行内元素层级 */
+/* 行内元素层级（.gd 必须是 absolute，不能被通用选择器改成 relative） */
 .ln > .bul,.ln > .ln-body{position:relative;z-index:1;}
 .ln > .gd{z-index:0;}
 
-/* 左侧三点手柄：hover 或选中时出现 */
+/* 三点手柄：叶子行停在父级竖线上；有子节点时再左移一格，把竖线让给 ▼ */
 .handle{
-  position:absolute;left:calc(var(--d) * var(--ind) - 70px);top:50%;
-  transform:translateY(-50%);width:16px;height:18px;
+  position:absolute;left:calc(var(--cx) - 8px);top:50%;
+  transform:translateY(-50%);
+  width:16px;height:10px;
   display:grid;place-items:center;color:#BFC0C9;
+  background:#fff;
   opacity:0;cursor:grab;z-index:3;transition:opacity .1s ease;
 }
+.ln.has-kids .handle{left:calc(var(--cx) - 32px);}
 .ln:hover .handle,.ln.sel .handle{opacity:1;}
 .handle:hover{color:#75767E;}
 
-/* 折叠三角：展开且有子节点时，hover 出现 */
+/* 折叠三角：居中压在父级竖线上；白底与三点手柄同高（10px），竖线在三角上下留出的空白与三点一致 */
 .caret{
-  position:absolute;left:calc(var(--d) * var(--ind) - 31px);top:50%;
-  transform:translateY(-50%);width:14px;height:18px;
+  position:absolute;left:calc(var(--cx) - 6px);top:50%;
+  transform:translateY(-50%);
+  width:12px;height:10px;
   display:grid;place-items:center;cursor:pointer;
+  background:#fff;
   opacity:0;z-index:3;transition:opacity .1s ease;
 }
 .caret i{
@@ -408,14 +461,14 @@ input{font:inherit;}
   height:26px;display:grid;place-items:center;border-radius:4px;cursor:pointer;font-size:15px;
 }
 .lm-emoji span:hover{background:#F2F2F6;}
-/* 圆点底盘：有子节点的行才有（表示这里能折叠） */
+/* 圆点底盘：有子节点的行才有（表示这里能折叠）；尺寸全局统一 */
 .bul .rg{
   position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
-  width:20px;height:20px;border-radius:50%;
+  width:16px;height:16px;border-radius:50%;
   background:#EDEDF2;opacity:0;transition:opacity .12s;
 }
-.ln.has-kids .bul .rg{opacity:1;}
-.ln[data-lv="0"] .bul .rg{width:22px;height:22px;}
+/* 底盘只在折叠时出现：展开着的有子行只显示一个圆点 */
+.ln.has-kids.folded .bul .rg{opacity:1;}
 
 .ln-body{flex:1 1 auto;min-width:0;}
 .tx-wrap{display:flex;align-items:flex-start;gap:5px;}
@@ -430,8 +483,13 @@ input{font:inherit;}
   font-size:11.5px;color:#B4B5BC;line-height:1.55;
   padding:0 4px 2px 2px;margin-top:-3px;
 }
-.ln[data-lv="0"] .tx{font-size:16px;font-weight:600;color:#141518;line-height:34px;}
-.ln[data-lv="0"] .bul{height:34px;}
+/* 标题档位只改字号/字重，行高统一走 --lh，竖线起点才对得上圆点 */
+.ln[data-style="0"]{--lh:40px;}
+.ln[data-style="0"] .tx{font-size:18px;font-weight:700;color:#141518;}
+.ln[data-style="1"]{--lh:36px;}
+.ln[data-style="1"] .tx{font-size:15.5px;font-weight:600;color:#1F2026;}
+.ln[data-style="2"]{--lh:34px;}
+.ln[data-style="2"] .tx{font-size:14px;font-weight:600;color:#26272D;}
 .ln.done .tx{color:#AAABB2;text-decoration:line-through;text-decoration-thickness:1px;}
 .tx.f-bold{font-weight:700;}
 .tx.f-italic{font-style:italic;}
@@ -550,116 +608,335 @@ input{font:inherit;}
 .pop div:hover{background:#F3F3F6;}
 .pop div .ic{color:#8A8B93;}
 
-/* ============ 移动端 ============ */
-.m{position:relative;display:flex;flex-direction:column;height:100%;background:#fff;}
-.m-head{
-  flex:0 0 auto;display:flex;align-items:flex-end;justify-content:space-between;
-  padding:6px 16px 9px;
+/* ============ 移动端 ============
+   令牌：一片中性灰底 + 白卡；强调色只用在「从模板创建」一处
+   结构：顶栏 tabs → 双列卡片栅格 → 悬浮胶囊 dock
+*/
+.mi{
+  --ink:#111216;--ink2:#54555E;--ink3:#9B9CA4;--ink4:#C4C5CD;
+  --line:#ECECF0;--card:#fff;--accent:#5B54E8;--r:14px;
+  position:relative;display:flex;flex-direction:column;height:100%;
+  background:#F4F4F6;color:var(--ink);font-size:13px;
+  -webkit-tap-highlight-color:transparent;
 }
-.m-head h1{font-size:24px;font-weight:700;letter-spacing:-.015em;color:#131417;}
-.m-acts{display:flex;align-items:center;gap:13px;padding-bottom:3px;color:#7C7D85;}
-.m-tip{padding:0 16px 9px;font-size:10.5px;color:#B0B1B8;display:flex;align-items:center;gap:5px;}
-.m-tip i{width:4px;height:4px;border-radius:50%;background:#37C25E;display:block;}
-.m-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;padding-bottom:12px;scrollbar-width:none;}
-.m-scroll::-webkit-scrollbar{display:none;}
-.m-sec{
-  display:flex;align-items:center;
-  padding:8px 16px 4px;font-size:10px;font-weight:600;
-  letter-spacing:.08em;color:#ADADB4;text-transform:uppercase;
-}
-.m-sec .add{margin-left:auto;font-size:15px;color:#B4B5BC;line-height:1;padding:0 2px;}
+.mi :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px;}
 
-.m-row{
-  display:flex;align-items:center;gap:10px;
-  padding:7.5px 16px;cursor:pointer;
+/* --- 顶栏：全部 / 捷径 --- */
+.mi-top{
+  flex:0 0 auto;height:46px;display:flex;align-items:flex-end;justify-content:space-between;
+  padding:0 10px 0 14px;
 }
-.m-row:active{background:#F7F7F9;}
-.m-ic{
-  flex:0 0 auto;width:24px;height:24px;border-radius:6px;
-  background:#F3F4F8;display:grid;place-items:center;color:#9A9CA8;
+.mi-seg{display:flex;align-items:baseline;gap:17px;}
+.mi-seg button{
+  position:relative;font-size:16.5px;font-weight:500;letter-spacing:-.012em;
+  color:#A8A9B1;padding:0 0 9px;transition:color .15s;
 }
-.m-ic.fold{background:#F8F1E8;color:#BE9B6A;}
-.m-t{flex:1 1 auto;min-width:0;}
-.m-t b{
-  display:block;font-size:13px;font-weight:500;color:#22232A;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+.mi-seg button.on{font-weight:700;color:var(--ink);}
+.mi-seg button.on::after{
+  content:"";position:absolute;left:50%;bottom:3px;transform:translateX(-50%);
+  width:15px;height:2.5px;border-radius:2px;background:var(--ink);
 }
-.m-t em{display:block;font-style:normal;font-size:10px;color:#B0B1B8;margin-top:2px;}
-.m-cnt{font-size:10.5px;color:#B4B5BC;flex:0 0 auto;}
+.mi-acts{display:flex;align-items:center;gap:1px;padding-bottom:5px;}
+.mi-acts button{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;color:#3E3F47;}
+.mi-acts button:active{background:rgba(17,18,22,.06);}
 
-.m-fab{
-  position:absolute;right:16px;bottom:74px;z-index:20;
-  width:46px;height:46px;border-radius:50%;background:#1B1B1D;color:#fff;
-  display:grid;place-items:center;
-  box-shadow:0 5px 14px rgba(0,0,0,.24),0 1px 3px rgba(0,0,0,.18);
+/* --- 栅格 --- */
+.mi-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;padding:7px 12px 86px;scrollbar-width:none;}
+.mi-scroll::-webkit-scrollbar{display:none;}
+.mi-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;}
+.mi-card{
+  position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;
+  min-height:120px;padding:13px 8px 11px;border-radius:var(--r);background:var(--card);
+  box-shadow:0 1px 2px rgba(17,18,22,.045);
+  transition:transform .13s ease;
 }
-.m-fade{
-  position:absolute;left:0;right:0;bottom:54px;height:30px;z-index:15;
-  background:linear-gradient(rgba(255,255,255,0),#fff 82%);
-  pointer-events:none;
+.mi-card:active{transform:scale(.972);}
+.mi-card .more{
+  position:absolute;top:2px;right:2px;width:26px;height:26px;
+  display:grid;place-items:center;border-radius:8px;color:#CBCCD3;
 }
-.m-tab{
-  flex:0 0 auto;height:54px;border-top:1px solid #EFEFF2;
-  display:flex;align-items:center;padding:0 6px 4px;background:#fff;
+.mi-card .more:active{background:#F4F4F7;}
+.mi-card .ico{height:44px;display:grid;place-items:center;}
+.mi-card .nm{
+  margin:9px 0 0;font-size:12px;font-weight:500;line-height:1.42;color:#191A1E;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow:hidden;word-break:break-word;
 }
-.m-tab div{
-  flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:3px;
-  padding-top:7px;color:#B3B4BB;font-size:9.5px;
+.mi-card .mt{margin-top:auto;padding-top:5px;font-size:10px;color:#B7B8C0;font-variant-numeric:tabular-nums;}
+.mi-cap{
+  font-size:10.5px;font-weight:600;letter-spacing:.05em;color:#A9AAB2;
+  padding:2px 4px 9px;
 }
-.m-tab div.on{color:#1B1B1D;}
-.m-tab div.on svg{opacity:1;}
-.m-tab svg{opacity:.85;}
+.mi-cap:not(:first-child){padding-top:14px;}
+.mi-empty{
+  padding:48px 22px;text-align:center;font-size:12.5px;line-height:1.75;color:#AFB0B8;
+}
+.mi-empty svg{display:block;margin:0 auto 14px;opacity:.45;}
+
+/* --- 捷径卡片 --- */
+.mi-tpl{
+  position:relative;display:flex;flex-direction:column;text-align:left;
+  min-height:120px;padding:11px 11px 10px;border-radius:var(--r);background:var(--card);
+  box-shadow:0 1px 2px rgba(17,18,22,.045);transition:transform .13s ease;
+}
+.mi-tpl:active{transform:scale(.972);}
+.mi-tpl .prev{flex:1 1 auto;display:flex;flex-direction:column;gap:4.5px;padding-top:2px;}
+.mi-tpl .prev i{display:block;height:4px;border-radius:2px;background:#F0F0F4;}
+.mi-tpl .prev i:nth-child(1){width:46%;background:#E4E4EA;}
+.mi-tpl .prev i:nth-child(2){width:74%;margin-left:8px;}
+.mi-tpl .prev i:nth-child(3){width:58%;margin-left:8px;}
+.mi-tpl .prev i:nth-child(4){width:40%;margin-left:16px;}
+.mi-tpl h3{margin:0;font-size:12.5px;font-weight:600;line-height:1.35;color:#17181C;}
+.mi-tpl p{margin:3px 0 0;font-size:10px;color:#B7B8C0;}
+
+
+/* --- 悬浮胶囊 dock --- */
+.mi-dock{
+  position:absolute;left:10px;right:10px;bottom:8px;z-index:30;height:52px;
+  display:flex;align-items:center;justify-content:space-around;padding:0 12px;
+  border-radius:26px;background:rgba(255,255,255,.9);
+  -webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8);
+  box-shadow:0 10px 26px -10px rgba(17,18,22,.24),0 0 0 .5px rgba(17,18,22,.07);
+}
+.mi-dock button{
+  width:46px;height:36px;display:grid;place-items:center;border-radius:12px;
+  color:#C3C4CC;transition:color .15s;
+}
+.mi-dock button.on{color:var(--ink);}
+.mi-dock .add{
+  width:58px;height:36px;border-radius:18px;background:#17181D;color:#fff;
+  display:grid;place-items:center;transition:transform .13s,background .13s;
+}
+.mi-dock .add:active{transform:scale(.95);background:#000;}
+
 
 /* 移动端编辑页 */
-.mv2{display:flex;flex-direction:column;height:100%;background:#fff;}
-.mv2-head{
-  flex:0 0 auto;height:44px;display:flex;align-items:center;gap:4px;padding:0 8px;
+.mi-doc{display:flex;flex-direction:column;height:100%;background:#fff;color:#111216;}
+.mi-bar{flex:0 0 auto;height:44px;display:flex;align-items:center;gap:1px;padding:0 7px;}
+.mi-ib{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;color:#3E3F47;}
+.mi-ib:active{background:#F4F4F7;}
+.mi-bar .grow{flex:1 1 auto;}
+.mi-toggle{
+  height:29px;padding:0 10px 0 8px;border-radius:15px;background:#F4F4F7;color:#4C4D55;
+  font-size:11.5px;font-weight:500;display:inline-flex;align-items:center;gap:4px;
+  transition:background .14s,color .14s;
 }
-.mv2-head .bk{width:30px;height:30px;display:grid;place-items:center;color:#5A5B63;}
-.mv2-head .grow{flex:1 1 auto;}
-.mv2-head .act{
-  height:26px;padding:0 8px;border-radius:5px;font-size:11px;color:#5A5B63;
-  display:inline-flex;align-items:center;gap:4px;
+.mi-toggle.on{background:#17181D;color:#fff;}
+.mi-doc-body{
+  flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:clip;
+  padding:4px 15px 6px;scrollbar-width:none;
 }
-.mv2-head .act.on{background:#1B1B1D;color:#fff;}
-.mv2-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:4px 16px 8px;scrollbar-width:none;}
-.mv2-body::-webkit-scrollbar{display:none;}
-.mv2-title{
-  font-size:17.5px;font-weight:700;line-height:1.4;color:#141518;
-  outline:none;padding:2px 0;margin-bottom:12px;
+.mi-doc-body::-webkit-scrollbar{display:none;}
+.mi-title{
+  font-size:19px;font-weight:700;line-height:1.36;letter-spacing:-.012em;color:#111216;
+  outline:none;padding:3px 0 10px;
 }
-.mv2-title:empty::before{content:"无标题";color:#C7C8CE;}
-.m-ol{margin-top:0;--ind:18px;--lh:23px;}
-.m-ol .ln{padding-left:calc(var(--d) * var(--ind));}
-.m-ol .ln.has-kids:not(.folded)::after{left:calc(var(--d) * var(--ind) + 7.5px);}
-.m-ol .tx{font-size:13.5px;}
-.m-ol .ln[data-lv="0"] .tx{font-size:14.5px;}
+.mi-title:empty::before{content:"无标题";color:#C9CAD1;}
+.mi-ol{--ind:17px;--lh:25px;margin-top:0;}
+.mi-ol .ln[data-lv="0"]{margin-top:11px;}
+.mi-ol .ln:first-child{margin-top:0;}
+.mi-ol .tx{font-size:13.4px;color:#2B2C33;padding:0 3px 0 2px;}
+.mi-ol .ln[data-lv="0"][data-style="3"] .tx{font-size:14.4px;font-weight:600;color:#141519;}
+.mi-ol .ln-body{padding-right:13px;}
+.mi-ol .gd i,
+.mi-ol .ln.has-kids:not(.folded)::after{background:#EFEFF4;}
+.mi-ol .handle{display:none;}
+.mi-ol .caret{
+  left:auto;right:0;top:50%;width:16px;height:16px;
+  background:transparent;opacity:1;
+}
+.mi-ol .caret i{
+  border-top-color:#CFD0D8;border-top-width:4.4px;
+  border-left-width:3.4px;border-right-width:3.4px;
+}
 
-/* 底部工具栏（手机没有快捷键，靠它做层级操作） */
-.mv2-bar{
-  flex:0 0 auto;display:flex;align-items:center;gap:3px;
-  padding:6px 8px;border-top:1px solid #EFEFF2;background:#fff;
+/* 格式栏（贴键盘那一排） */
+.mi-fmt{
+  flex:0 0 auto;display:flex;align-items:center;gap:0;
+  height:40px;padding:0 7px;border-top:1px solid #F0F0F4;background:#fff;
 }
-.mv2-bar b{
-  flex:1 1 0;min-width:0;height:30px;border-radius:6px;
-  display:flex;align-items:center;justify-content:center;gap:3px;
-  font-size:10px;font-weight:500;color:#4E4F57;background:#F5F5F8;
-  white-space:nowrap;transition:background .12s,color .12s;
+.mi-fmt button{
+  width:31px;height:28px;border-radius:7px;display:grid;place-items:center;
+  color:#3C3D45;font-size:12.5px;line-height:1;
 }
-.mv2-bar b:active{background:#E9E9EF;}
-.mv2-bar b.hi{background:#EEF1FB;color:#2F53B5;}
-.mv2-bar b.ic{flex:0 0 32px;background:none;color:#8A8B93;}
+.mi-fmt button:active{background:#F4F4F7;}
+.mi-fmt button.on{background:#17181D;color:#fff;}
+.mi-fmt .sep{width:1px;height:16px;background:#ECECF0;margin:0 5px;flex:0 0 auto;}
+.mi-fmt .bd{font-weight:800;font-family:Georgia,"Times New Roman",serif;}
+.mi-fmt .it{font-style:italic;font-family:Georgia,"Times New Roman",serif;font-weight:600;}
+.mi-fmt .un{text-decoration:underline;text-underline-offset:2px;}
+.mi-fmt .st{text-decoration:line-through;}
+.mi-fmt .hl{position:relative;}
+.mi-fmt .hl::after{
+  content:"";position:absolute;left:7px;right:7px;bottom:5px;height:2.5px;
+  border-radius:2px;background:#FFD84D;
+}
+.mi-fmt .co{font-weight:700;position:relative;}
+.mi-fmt .co::after{
+  content:"";position:absolute;left:8px;right:8px;bottom:5px;height:2.5px;
+  border-radius:2px;background:var(--c,#D64545);
+}
 
-/* 移动端导图工具栏 */
-.mv2-mapbar{
+/* 结构栏（缩进 / 升级 / 待办 / 删除 · 完成） */
+.mi-ops{
+  flex:0 0 auto;display:flex;align-items:center;gap:5px;
+  height:46px;padding:0 8px 3px;background:#FBFBFD;border-top:1px solid #F1F1F5;
+}
+.mi-ops button{
+  width:34px;height:30px;border-radius:8px;display:grid;place-items:center;
+  color:#4A4B53;background:#F1F1F5;
+}
+.mi-ops button:active{background:#E7E7EE;}
+.mi-ops button svg{width:15px;height:15px;}
+.mi-ops .grow{flex:1 1 auto;}
+.mi-ops .pri{
+  width:auto;padding:0 15px;background:#17181D;color:#fff;
+  font-size:11.5px;font-weight:500;
+}
+
+/* 导图模式底部 */
+.mi-map{
+  flex:1 1 auto;min-height:0;overflow:auto;padding:12px 10px;
+  background:#FCFCFD;scrollbar-width:none;
+}
+.mi-map::-webkit-scrollbar{display:none;}
+.mi-map svg{display:block;}
+.mi-mapbar{
   flex:0 0 auto;display:flex;align-items:center;gap:6px;
-  padding:7px 10px;border-top:1px solid #EFEFF2;
+  height:46px;padding:0 10px 3px;border-top:1px solid #F1F1F5;background:#FBFBFD;
 }
-.mv2-mapbar b{
-  height:28px;padding:0 9px;border-radius:6px;font-size:10.5px;color:#5A5B63;
-  background:#F5F5F8;display:inline-flex;align-items:center;gap:4px;
+.mi-mapbar button{
+  height:30px;padding:0 11px;border-radius:8px;font-size:11px;font-weight:500;
+  color:#4A4B53;background:#F1F1F5;display:inline-flex;align-items:center;gap:4px;
 }
-.mv2-mapbar b.pri{margin-left:auto;background:#1B1B1D;color:#fff;}
+.mi-mapbar .pri{margin-left:auto;background:#17181D;color:#fff;padding:0 15px;}
+
+/* --- 我的 --- */
+.mi-me-head{flex:0 0 auto;display:flex;align-items:center;gap:11px;padding:4px 16px 13px;}
+.mi-av{
+  flex:0 0 auto;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;
+  background:linear-gradient(145deg,#3C4049,#15161A);color:#fff;
+  font-size:15px;font-weight:600;letter-spacing:.02em;
+}
+.mi-me-head .nm{font-size:15.5px;font-weight:600;letter-spacing:-.012em;color:#111216;}
+.mi-me-head .id{
+  margin-top:3px;font-size:10.5px;color:#A9AAB2;font-variant-numeric:tabular-nums;
+}
+.mi-stats{
+  display:flex;margin:0 16px 11px;padding:11px 0;
+  background:var(--card);border-radius:var(--r);
+}
+.mi-stats div{flex:1 1 0;position:relative;text-align:center;}
+.mi-stats div + div::before{
+  content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);
+  width:1px;height:20px;background:#EFEFF3;
+}
+.mi-stats b{
+  display:block;font-size:16.5px;font-weight:600;letter-spacing:-.01em;
+  font-variant-numeric:tabular-nums;
+}
+.mi-stats span{display:block;margin-top:3px;font-size:10px;color:#A9AAB2;}
+.mi-vip{
+  display:flex;align-items:center;gap:8px;margin:0 16px 11px;padding:10px 12px;
+  border-radius:12px;background:linear-gradient(100deg,#FDF2DC 0%,#F7E1B9 100%);
+}
+.mi-vip .t{flex:1 1 auto;font-size:11.5px;font-weight:600;color:#7A5410;letter-spacing:.01em;}
+.mi-vip button{
+  height:24px;padding:0 11px;border-radius:12px;background:#1B1C21;color:#fff;
+  font-size:10.5px;font-weight:500;
+}
+.mi-mood{
+  display:flex;align-items:center;gap:10px;margin:0 16px 11px;padding:11px 13px;
+  background:var(--card);border-radius:var(--r);
+}
+.mi-mood .t{flex:1 1 auto;min-width:0;}
+.mi-mood em{display:block;font-style:normal;font-size:10px;color:#A9AAB2;margin-bottom:5px;}
+.mi-mood b{font-size:16px;font-weight:600;letter-spacing:-.012em;}
+.mi-dots{flex:0 0 auto;display:grid;grid-template-columns:repeat(9,4px);gap:3.5px;}
+.mi-dots i{width:4px;height:4px;border-radius:50%;background:#EEEEF3;}
+.mi-dots i.on{background:#C6C0F7;}
+.mi-dots i.hi{background:#6E63E8;}
+.mi-box{margin:0 16px 10px;background:var(--card);border-radius:var(--r);overflow:hidden;}
+.mi-li{display:flex;align-items:center;gap:10px;width:100%;height:44px;padding:0 12px;text-align:left;}
+.mi-li:active{background:#F7F7FA;}
+.mi-li + .mi-li{box-shadow:inset 0 1px 0 #F4F4F7;}
+.mi-li .ic{flex:0 0 auto;display:flex;color:#4E4F57;}
+.mi-li .lb{flex:1 1 auto;font-size:13.2px;color:#22232A;}
+.mi-li .val{font-size:10.5px;color:#A9AAB2;font-variant-numeric:tabular-nums;}
+.mi-li .ch{display:flex;color:#C9CAD2;}
+
+/* --- 新建面板 --- */
+.mi-mask{
+  position:absolute;inset:0;z-index:40;background:rgba(17,18,22,.26);
+  animation:miFade .18s ease;
+}
+.mi-sheet{
+  position:absolute;left:0;right:0;bottom:0;z-index:41;
+  padding:12px 8px 14px;background:#fff;border-radius:18px 18px 0 0;
+  box-shadow:0 -10px 34px -14px rgba(17,18,22,.28);
+  animation:miRise .26s cubic-bezier(.32,.72,0,1);
+}
+@keyframes miRise{from{transform:translateY(102%)}to{transform:translateY(0)}}
+@keyframes miFade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.mi-sheet,.mi-mask{animation:none;}}
+.mi-sheet-top{display:flex;align-items:center;padding:0 8px 7px;}
+.mi-sheet-top b{flex:1 1 auto;font-size:15px;font-weight:700;letter-spacing:-.012em;}
+.mi-sheet-top .x{
+  width:26px;height:26px;border-radius:50%;background:#F2F2F6;color:#8A8B93;
+  display:grid;place-items:center;
+}
+.mi-sheet-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;}
+.mi-sheet-grid button{
+  height:74px;border-radius:12px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:7px;
+  font-size:10.5px;color:#3E3F47;
+}
+.mi-sheet-grid button:active{background:#F6F6F9;}
+.mi-sheet-grid button svg{display:block;}
+.mi-sheet-foot{
+  width:100%;height:42px;margin-top:2px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;gap:1px;
+  font-size:12.5px;color:#5B54E8;
+}
+.mi-sheet-foot:active{background:#F6F6FB;}
+
+/* 卡片 ··· 菜单 */
+.mi-menu{
+  position:absolute;left:0;right:0;bottom:0;z-index:41;
+  padding:9px 8px 14px;background:#fff;border-radius:18px 18px 0 0;
+  box-shadow:0 -10px 34px -14px rgba(17,18,22,.28);
+  animation:miRise .24s cubic-bezier(.32,.72,0,1);
+}
+.mi-menu .ttl{
+  padding:2px 12px 9px;font-size:11px;color:#A9AAB2;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.mi-menu button{
+  display:flex;align-items:center;gap:10px;width:100%;height:46px;padding:0 12px;
+  border-radius:11px;font-size:13.5px;color:#22232A;text-align:left;
+}
+.mi-menu button:active{background:#F5F5F8;}
+.mi-menu button svg{width:16px;height:16px;}
+.mi-menu button.danger{color:#D64545;}
+/* 手机内输入面板（新建 / 重命名） */
+.mi-prompt{padding-bottom:18px;}
+.mi-input{
+  width:calc(100% - 24px);margin:2px 12px 0;height:40px;padding:0 12px;
+  border-radius:10px;border:1px solid #E6E6EC;background:#F8F8FA;
+  font-size:14px;color:#17181C;outline:none;
+}
+.mi-input:focus{border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px rgba(91,84,232,.12);}
+.mi-prompt-a{display:flex;gap:8px;margin:12px 12px 0;}
+.mi-prompt-a button{flex:1 1 0;height:42px;border-radius:10px;font-size:13.5px;background:#F2F2F6;color:#3E3F47;}
+.mi-prompt-a .pri{background:#17181D;color:#fff;}
+.mi-toast{  position:absolute;left:50%;bottom:74px;z-index:60;transform:translateX(-50%);
+  max-width:250px;padding:8px 14px;border-radius:10px;
+  background:rgba(23,24,29,.92);color:#fff;font-size:11.5px;line-height:1.4;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  pointer-events:none;animation:miFade .16s ease;
+}
+
+
 
 /* ============ 弹层 ============ */
 .mask{
@@ -894,13 +1171,28 @@ const db = {
   sideOpen: true,
   recent: ['d7','d1','d2','d8','d3','d4'],
   mView: 'list',
-  mTab: 'docs',
+  mTab: 'all',
   mFolder: null,
+  mSheet: false,
+  mMenuId: null,
+  mToast: null,
   mMap: false,
   editingId: null,
+  newMenu: false,
+  sortMenu: false,
+  sort: 'custom',
+  listView: false,
 };
 
-function addNode(n){ db.nodes[n.id] = n; }
+let SEQ = 0;
+function addNode(n){ n.ct = ++SEQ; n.mt = n.ct; db.nodes[n.id] = n; }
+/* 自定义 / 标题 / 创建时间 / 编辑时间 */
+function sortItems(items){
+  if (db.sort === 'title') return items.slice().sort((a,b) => a.name.localeCompare(b.name,'zh'));
+  if (db.sort === 'ct') return items.slice().sort((a,b) => b.ct - a.ct);
+  if (db.sort === 'mt') return items.slice().sort((a,b) => b.mt - a.mt);
+  return items;
+}
 
 addNode({ id:'f1', type:'folder', name:'工作', parent:null, tint:0 });
 addNode({ id:'f2', type:'folder', name:'学习', parent:null, tint:1 });
@@ -941,22 +1233,22 @@ function textWidth(str, fs){
 }
 
 const I = {
-  fileTile:'<svg width="42" height="42" viewBox="0 0 42 42"><rect width="42" height="42" rx="8" fill="#F5F5F8"/><g fill="#C2C3CC"><circle cx="11.5" cy="14.5" r="1.5"/><circle cx="11.5" cy="21" r="1.5"/><circle cx="11.5" cy="27.5" r="1.5"/></g><g stroke="#C2C3CC" stroke-width="1.5" stroke-linecap="round"><path d="M17 14.5h13M17 21h13M17 27.5h9"/></g></svg>',
-  folderSolid:'<svg width="46" height="40" viewBox="0 0 46 40"><path d="M2 8.2A3.2 3.2 0 015.2 5h10.2l3.5 4.3H40.8A3.2 3.2 0 0144 12.5V34a3 3 0 01-3 3H5a3 3 0 01-3-3z" fill="#8C8D96"/></svg>',
+  fileTile:'<svg width="42" height="42" viewBox="0 0 42 42"><rect x="4" y="1.5" width="34" height="39" rx="4" fill="#FCFCFD" stroke="#E2E3E9"/><g fill="#54565E"><circle cx="11.6" cy="9.8" r="1.35"/><circle cx="11.6" cy="15.8" r="1.35"/><circle cx="11.6" cy="21.8" r="1.35"/><circle cx="11.6" cy="27.8" r="1.35"/></g><g fill="none" stroke="#8F9199" stroke-width="1.05" stroke-linecap="round"><path d="M15.6 9.8h15"/><path d="M15.6 15.8h6.5M24.1 15.8h6.5"/><path d="M15.6 21.8h15"/><path d="M15.6 27.8h15"/></g></svg>',
+  folderSolid:'<svg width="46" height="40" viewBox="0 0 46 40"><defs><linearGradient id="gradFolder" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7F808D"/><stop offset="1" stop-color="#70707E"/></linearGradient></defs><path d="M6 2h9q2.6 0 3.2 2.4.5 2 2.8 2H39a5 5 0 015 5V33a5 5 0 01-5 5H7a5 5 0 01-5-5V7a5 5 0 014-5z" fill="#676979"/><path d="M2 9.6H39a5 5 0 015 5V33a5 5 0 01-5 5H7a5 5 0 01-5-5V9.6z" fill="url(#gradFolder)"/></svg>',
   tileNew:'<svg width="42" height="42" viewBox="0 0 42 42"><rect x="1" y="1" width="40" height="40" rx="8" fill="none" stroke="#DCDDE4" stroke-width="1.2" stroke-dasharray="4 3.2"/><path d="M21 14.5v13M14.5 21h13" stroke="#C0C1CA" stroke-width="1.6" stroke-linecap="round"/></svg>',
   levels:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2.4 3.6h7.2M4.4 8h8M6.4 12.4h7.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
   unfold:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M4.8 6.2L8 3l3.2 3.2M4.8 9.8L8 13l3.2-3.2" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   cloud:'<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M4.4 11.6a3 3 0 01.2-6 4.1 4.1 0 017.6 1.1 2.6 2.6 0 01-.7 4.9" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.2 9.4l1.8-1.8 1.8 1.8" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   panel:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="10" rx="1.6" stroke="currentColor" stroke-width="1.25"/><path d="M6.4 3v10" stroke="currentColor" stroke-width="1.25"/></svg>',
   doc:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M4 2.2h5l3 3v8.6H4z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><path d="M9 2.4v3h3" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>',
-  docSm:'<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M4 2.2h5l3 3v8.6H4z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M9 2.4v3h3" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
-  folder:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 4.4c0-.6.4-1 1-1h3l1.3 1.6H13c.6 0 1 .4 1 1v6.2c0 .6-.4 1-1 1H3c-.6 0-1-.4-1-1z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>',
+  docSm:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M9.1 2.3H4.7c-.55 0-1 .45-1 1v9.3c0 .55.45 1 1 1h6.6c.55 0 1-.45 1-1V5.6z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><path d="M9.1 2.35V5.6h3.2" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><path d="M6.1 7.35h1.6" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/><path d="M6.1 9.85h3.7M6.1 12.1h3.7" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/></svg>',
+  folder:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2.3 5.1c0-.5.4-.9.9-.9h2.6l1.3 1.8h5.5c.5 0 .9.4.9.9v5.6c0 .5-.4.9-.9.9H3.2c-.5 0-.9-.4-.9-.9z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><path d="M2.9 8.4h10.2" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg>',
   search:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.2" stroke="currentColor" stroke-width="1.3"/><path d="M10.3 10.3L13.5 13.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
   plus:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
   caret:'<svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M3 4.6L6 7.6l3-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   caretr:'<svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M4.6 3L7.6 6l-3 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   clock:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.4" stroke="currentColor" stroke-width="1.25"/><path d="M8 5.2V8l2 1.2" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg>',
-  pin:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M6 2.4h4l-.6 3.4 2 2.4H4.6l2-2.4z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M8 8.4V13" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+  bolt:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8.8 1.7L2.3 9.4h5.9l-.7 4.9 6.4-7.7H7.9z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
   lib:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="2.3" y="3" width="11.4" height="10" rx="1.4" stroke="currentColor" stroke-width="1.2"/><path d="M2.3 6.2h11.4M5.4 3v3.2" stroke="currentColor" stroke-width="1.2"/></svg>',
   team:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><circle cx="6" cy="6" r="2.1" stroke="currentColor" stroke-width="1.2"/><path d="M2.4 12.6c.4-2.1 1.9-3.2 3.6-3.2s3.2 1.1 3.6 3.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M10.6 4.2a2 2 0 010 3.9M11.6 12.6c-.1-.9-.3-1.6-.7-2.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
   trash:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M3.4 4.6h9.2M6.4 4.4V3.2h3.2v1.2M4.6 4.6l.6 8.2h5.6l.6-8.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -973,6 +1265,41 @@ const I = {
   tabDoc:'<svg width="17" height="17" viewBox="0 0 18 18" fill="none"><path d="M4.5 2.6h5.6l3.4 3.4v9H4.5z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M10 2.8v3.2h3.2" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/></svg>',
   tabBolt:'<svg width="17" height="17" viewBox="0 0 18 18" fill="none"><path d="M10.2 1.8L4.4 10h3.6l-.6 6.2L13.6 8H10z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
   tabMe:'<svg width="17" height="17" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="6.2" r="3" stroke="currentColor" stroke-width="1.35"/><path d="M3.4 15.4c.5-3 2.8-4.6 5.6-4.6s5.1 1.6 5.6 4.6" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>',
+
+  /* —— 移动端 21/19/13 三档 —— */
+  mHome:'<svg width="21" height="21" viewBox="0 0 22 22" fill="none"><path d="M4.2 9.6L11 4l6.8 5.6v7.1c0 1-.8 1.8-1.8 1.8h-2.9v-4.9H8.9v4.9H6c-1 0-1.8-.8-1.8-1.8z" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/></svg>',
+  mHomeOn:'<svg width="21" height="21" viewBox="0 0 22 22" fill="currentColor"><path d="M11 3.4l7.3 5.9v7.4c0 1.1-.9 2-2 2h-2.9v-5H8.6v5H5.7c-1.1 0-2-.9-2-2V9.3z"/></svg>',
+  mMe:'<svg width="21" height="21" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="8.2" r="3.5" stroke="currentColor" stroke-width="1.55"/><path d="M4.8 18.2c.6-3.2 3.1-4.9 6.2-4.9s5.6 1.7 6.2 4.9" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/></svg>',
+  mPlus:'<svg width="20" height="20" viewBox="0 0 22 22" fill="none"><path d="M11 4.8v12.4M4.8 11h12.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  mSearch:'<svg width="19" height="19" viewBox="0 0 20 20" fill="none"><circle cx="8.8" cy="8.8" r="5.1" stroke="currentColor" stroke-width="1.6"/><path d="M12.7 12.7l3.7 3.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  mMore:'<svg width="19" height="19" viewBox="0 0 20 20" fill="currentColor"><circle cx="4.4" cy="10" r="1.45"/><circle cx="10" cy="10" r="1.45"/><circle cx="15.6" cy="10" r="1.45"/></svg>',
+  mMoreS:'<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.4" cy="8" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="12.6" cy="8" r="1.25"/></svg>',
+  mBack:'<svg width="20" height="20" viewBox="0 0 22 22" fill="none"><path d="M13.3 4.9L7.2 11l6.1 6.1" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  mChev:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M6.3 3.7L10.6 8l-4.3 4.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  mClose:'<svg width="12" height="12" viewBox="0 0 14 14" fill="none"><path d="M3.5 3.5l7 7M10.5 3.5l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  mMap:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="1.6" y="6.4" width="3.6" height="3.2" rx="1.1" stroke="currentColor" stroke-width="1.35"/><rect x="10.8" y="1.8" width="3.6" height="3.2" rx="1.1" stroke="currentColor" stroke-width="1.35"/><rect x="10.8" y="11" width="3.6" height="3.2" rx="1.1" stroke="currentColor" stroke-width="1.35"/><path d="M5.2 8h2.3V3.4h3.3M7.5 8v4.6h3.3" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>',
+  mOutline:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M6 3.6h8.4M6 8h8.4M6 12.4h8.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="2.4" cy="3.6" r="1.05" fill="currentColor"/><circle cx="2.4" cy="8" r="1.05" fill="currentColor"/><circle cx="2.4" cy="12.4" r="1.05" fill="currentColor"/></svg>',
+  mSun:'<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="3.4" fill="#F5B942"/><g stroke="#F5B942" stroke-width="1.5" stroke-linecap="round"><path d="M10 2.6v1.6M10 15.8v1.6M2.6 10h1.6M15.8 10h1.6M4.8 4.8l1.1 1.1M14.1 14.1l1.1 1.1M15.2 4.8l-1.1 1.1M5.9 14.1l-1.1 1.1"/></g></svg>',
+  mPen:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3.2 12.2l.9-3.2 6.1-6.1 2.9 2.9-6.1 6.1z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M9.2 4l2.9 2.9" stroke="currentColor" stroke-width="1.3"/></svg>',
+  mTrophy:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M7.6 3.6h8.8v5a4.4 4.4 0 01-8.8 0z" fill="#E8B45C"/><path d="M7.6 4.8H4.6v1.4a3.4 3.4 0 003.4 3.4M16.4 4.8h3v1.4a3.4 3.4 0 01-3.4 3.4" stroke="#C9902F" stroke-width="1.6"/><path d="M12 13v3M8.4 19.2h7.2" stroke="#C9902F" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  /* 新建面板 */
+  niDoc:'<svg width="26" height="26" viewBox="0 0 26 26" fill="none"><rect x="4" y="2.4" width="18" height="21.2" rx="3.2" fill="#6C63E8"/><path d="M8.8 9.2h8.4M8.8 13h8.4M8.8 16.8h5.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  niMap:'<svg width="26" height="26" viewBox="0 0 26 26" fill="none"><rect x="1.8" y="10.8" width="6.2" height="4.4" rx="1.6" fill="#2FA84F"/><rect x="18" y="2.4" width="6.2" height="4.4" rx="1.6" fill="#2FA84F"/><rect x="18" y="19.2" width="6.2" height="4.4" rx="1.6" fill="#2FA84F"/><path d="M8 13h4.6V4.6H18M12.6 13v8.4H18" stroke="#2FA84F" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg>',
+  niFolder:'<svg width="26" height="26" viewBox="0 0 26 26" fill="none"><path d="M2.8 8c0-1.4 1.1-2.5 2.5-2.5h4.3l2.2 2.9h9c1.4 0 2.5 1.1 2.5 2.5v8.2c0 1.4-1.1 2.5-2.5 2.5H5.3c-1.4 0-2.5-1.1-2.5-2.5z" fill="#8B7BF0"/></svg>',
+  niImport:'<svg width="26" height="26" viewBox="0 0 26 26" fill="none"><path d="M13 4v10.6M13 14.6l-3.9-3.9M13 14.6l3.9-3.9" stroke="#6C63E8" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.6 15.4v4c0 1.4 1.1 2.5 2.5 2.5h11.8c1.4 0 2.5-1.1 2.5-2.5v-4" stroke="#6C63E8" stroke-width="1.85" stroke-linecap="round"/></svg>',
+  niPaste:'<svg width="26" height="26" viewBox="0 0 26 26" fill="none"><rect x="5.2" y="4.4" width="15.6" height="18.2" rx="2.6" stroke="#2B2C33" stroke-width="1.75"/><path d="M9.6 4.6V3.2h6.8v1.4" stroke="#2B2C33" stroke-width="1.75" stroke-linecap="round"/><path d="M9.2 10.4h7.6M9.2 14h7.6M9.2 17.6h4.8" stroke="#2B2C33" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  niScan:'<svg width="26" height="26" viewBox="0 0 26 26" fill="none"><path d="M3.4 8.8V6.2c0-1.6 1.3-2.8 2.8-2.8H9M17 3.4h2.8c1.6 0 2.8 1.3 2.8 2.8v2.6M22.6 17.2v2.6c0 1.6-1.3 2.8-2.8 2.8H17M9 22.6H6.2c-1.6 0-2.8-1.3-2.8-2.8v-2.6" stroke="#2B2C33" stroke-width="1.8" stroke-linecap="round"/><circle cx="13" cy="13" r="3.5" stroke="#2B2C33" stroke-width="1.7"/></svg>',
+  niExtract:'<svg width="26" height="26" viewBox="0 0 26 26" fill="none"><path d="M6.2 3.4h9.2l4.4 4.4v14.8H6.2z" stroke="#2B2C33" stroke-width="1.75" stroke-linejoin="round"/><path d="M15.2 3.6v4.4h4.4" stroke="#2B2C33" stroke-width="1.75" stroke-linejoin="round"/><path d="M9.4 17.4h7.2M9.4 20.4h4.6" stroke="#2B2C33" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  niVoice:'<svg width="26" height="26" viewBox="0 0 26 26" fill="none"><g stroke="#2B2C33" stroke-width="1.85" stroke-linecap="round"><path d="M3.8 11.2v3.6M7.9 8.4v9.2M12 5.4v15.2M16.1 9.2v7.6M20.2 11.6v2.8"/></g></svg>',
+  /* 我的页 */
+  meTrophy:'<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M6.2 3.4h7.6v3.9a3.8 3.8 0 01-7.6 0z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/><path d="M6.2 4.7H3.9v1.1a3 3 0 002.9 3M13.8 4.7h2.3v1.1a3 3 0 01-2.9 3" stroke="currentColor" stroke-width="1.45"/><path d="M10 11.4v2.5M7 16.4h6" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/></svg>',
+  meStar:'<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M10 2.9l2.1 4.4 4.8.7-3.5 3.4.83 4.8L10 13.9l-4.23 2.3.83-4.8-3.5-3.4 4.8-.7z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/></svg>',
+  meBook:'<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M3.3 3.5h5.3c.8 0 1.4.6 1.4 1.4v11.2c0-.8-.6-1.4-1.4-1.4H3.3zM16.7 3.5h-5.3c-.8 0-1.4.6-1.4 1.4v11.2c0-.8.6-1.4 1.4-1.4h5.3z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/></svg>',
+  meCloud:'<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M5.6 13.6a3.5 3.5 0 01.3-7 4.8 4.8 0 019 1.2 3 3 0 01-.8 5.8" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><path d="M3.6 16.4h12.8" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/></svg>',
+  meTrash:'<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M3.9 5.4h12.2M7.6 5.2V3.6h4.8v1.6M5.4 5.4l.7 10.6h7.8l.7-10.6" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  meGear:'<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M3.4 6.6h13.2M3.4 13.4h13.2" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><circle cx="7.3" cy="6.6" r="1.9" fill="#fff" stroke="currentColor" stroke-width="1.45"/><circle cx="13" cy="13.4" r="1.9" fill="#fff" stroke="currentColor" stroke-width="1.45"/></svg>',
+  meHelp:'<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.45"/><path d="M8.1 7.9a1.95 1.95 0 013.1 1.6c0 1.3-1.2 1.5-1.2 2.7" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><circle cx="10" cy="14.2" r=".9" fill="currentColor"/></svg>',
+  meLog:'<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><rect x="3.5" y="3.5" width="13" height="13" rx="2.2" stroke="currentColor" stroke-width="1.45"/><path d="M6.6 7.6h6.8M6.6 10.4h6.8M6.6 13.2h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
 };
 
 const STATUS = '<svg width="17" height="11" viewBox="0 0 17 11" fill="#111"><rect x="0" y="7.2" width="3" height="3.8" rx=".8"/><rect x="4.4" y="5.2" width="3" height="5.8" rx=".8"/><rect x="8.8" y="2.8" width="3" height="8.2" rx=".8"/><rect x="13.2" y="0" width="3" height="11" rx=".8"/></svg>'
@@ -1101,7 +1428,7 @@ function focusLine(id, atEnd=true){
    4. 大纲渲染
    ========================================================== */
 const HANDLE_ICON = '<svg width="16" height="6" viewBox="0 0 16 6" fill="currentColor">'
-  + '<circle cx="2" cy="3" r="1.45"/><circle cx="8" cy="3" r="1.45"/><circle cx="14" cy="3" r="1.45"/></svg>';
+  + '<circle cx="2" cy="3" r="1.35"/><circle cx="8" cy="3" r="1.35"/><circle cx="14" cy="3" r="1.35"/></svg>';
 
 function renderOutline(ol, cls, ind, opt){
   opt = opt || {};
@@ -1112,15 +1439,29 @@ function renderOutline(ol, cls, ind, opt){
   if (range) lines = lines.filter(x => x.idx >= range[0] && x.idx < range[1]);
   let h = '';
 
-  lines.forEach(({ n, idx }) => {
+  // 预计算每行自身竖线应延伸的像素长度（相对本行 top）
+  // 思路：找到"最后一个可见子孙"在 lines 中的下标，用累加行高近似。
+  // 行高由 CSS 决定，渲染后再用 rAF 修正一次（见下方 fixSelfH）。
+  const selfEndIdx = new Array(lines.length).fill(-1);
+  for (let i = 0; i < lines.length; i++){
+    const lv = lines[i].n.level;
+    for (let j = i + 1; j < lines.length; j++){
+      if (lines[j].n.level <= lv) break;
+      selfEndIdx[i] = j;
+    }
+  }
+
+  lines.forEach(({ n, idx }, i) => {
     const d = n.level - base;          // 缩进层级（聚焦后归一化）
     const styleLv = n.level;            // 视觉层级（保持原始大小）
     const kids = hasKids(ol, idx);
     const isSel = db.selLine === n.id;
+    const endI = selfEndIdx[i];
+    const selfH = (kids && !n.collapsed && endI > i) ? '1px' : '';   // 占位，由 fixSelfH 实测覆盖
 
     let guides = '';
     for (let i = 0; i < d; i++){
-      guides += '<i style="left:' + (i * IND + 7.5) + 'px"></i>';
+      guides += '<i style="left:' + (i * IND + 7) + 'px"></i>';
     }
 
     const txStyle = (n.color ? 'color:' + n.color + ';' : '')
@@ -1129,7 +1470,7 @@ function renderOutline(ol, cls, ind, opt){
 
     h += '<div class="ln' + (kids ? ' has-kids' : '') + (n.collapsed ? ' folded' : '')
       + (n.done ? ' done' : '') + (n.todo ? ' todo' : '') + (isSel ? ' sel' : '')
-      + '" data-nid="' + n.id + '" data-idx="' + idx + '" data-lv="' + styleLv + '" style="--d:' + d + '">'
+      + '" data-nid="' + n.id + '" data-idx="' + idx + '" data-lv="' + styleLv + '" data-style="' + (n.style == null ? 3 : n.style) + '" data-self-end="' + endI + '" style="--d:' + d + (selfH ? ';--self-h:' + selfH : '') + '">'
       + '<span class="gd">' + guides + '</span>'
       + '<span class="handle" data-act="linemenu" data-i="' + idx + '">' + HANDLE_ICON + '</span>'
       + (kids ? '<span class="caret" data-act="fold" data-i="' + idx + '"><i></i></span>' : '')
@@ -1166,7 +1507,8 @@ function buildMapTree(ol){
   return root;
 }
 
-function mindmap(tree, box, theme){
+function mindmap(tree, box, theme, opt){
+  const raw = !!(opt && opt.raw);
   const NODE_H = 30, PADX = 13, GAP = 38;
   const XS = [0, 168, 328, 470, 600];
   const FS = [14, 12.6, 12.2, 12, 12];
@@ -1188,7 +1530,7 @@ function mindmap(tree, box, theme){
     all.push(o);
     return o;
   }
-  lay(tree, 0);
+  const rootNode = lay(tree, 0);
 
   let minX=1e9, maxX=-1e9, minY=1e9, maxY=-1e9;
   all.forEach(o => {
@@ -1230,8 +1572,13 @@ function mindmap(tree, box, theme){
       + esc(o.t) + '</text>';
   });
 
-  return '<svg viewBox="' + vbX.toFixed(1) + ' ' + vbY.toFixed(1) + ' ' + vbW.toFixed(1) + ' ' + vbH.toFixed(1)
-    + '" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">'
+  // raw：手机端按 1:1 出图，交给容器滚动；否则等比缩放到给定 box
+  const dim = raw ? 'width="' + vbW.toFixed(0) + '" height="' + vbH.toFixed(0) + '"' : '';
+  const fit = raw ? '' : 'preserveAspectRatio="xMidYMid meet"';
+  const rx = (rootNode.x + ox - vbX).toFixed(0);
+  const ry = (rootNode.y + oy - vbY).toFixed(0);
+  return '<svg ' + dim + ' viewBox="' + vbX.toFixed(1) + ' ' + vbY.toFixed(1) + ' ' + vbW.toFixed(1) + ' ' + vbH.toFixed(1)
+    + '" ' + fit + ' data-rootx="' + rx + '" data-rooty="' + ry + '" xmlns="http://www.w3.org/2000/svg">'
     + paths + rects + '</svg>';
 }
 
@@ -1279,7 +1626,7 @@ function sidebarRows(){
   h += '<div class="tr' + (db.view === 'recent' ? ' on' : '') + '" data-act="open-recent">'
     + '<span class="tgw"></span><span class="ic">' + I.clock + '</span><span class="nm">最近编辑</span></div>';
   h += '<div class="tr' + (db.view === 'quick' ? ' on' : '') + '" data-act="open-quick">'
-    + '<span class="tgw"></span><span class="ic">' + I.pin + '</span><span class="nm">快捷访问</span></div>';
+    + '<span class="tgw"></span><span class="ic">' + I.bolt + '</span><span class="nm">快捷访问</span></div>';
   h += '<div class="tr' + (db.view === 'all' ? ' on' : '') + '" data-act="go-root">'
     + '<span class="tgw"></span><span class="ic">' + I.lib + '</span><span class="nm">全部文档</span></div>';
   h += treeHTML(null, 1);
@@ -1299,7 +1646,11 @@ function renderPC(){
     +   '<span class="sb-name">' + esc(db.ws) + '</span>'
     +   '<span class="cv">' + I.caret + '</span>'
     + '</div>'
-    + '<div class="sb-search">' + I.search + '<span class="grow">搜索</span><kbd>Ctrl+Shift+F</kbd><span class="sb-ava">榛</span></div>'
+    + '<div class="sb-top">'
+    +   '<div class="sb-search">' + I.search + '<span class="sb-ph">Ctrl+Shift+F</span></div>'
+    +   '<button class="sb-new" data-act="new-menu" title="新建">' + I.plus + '</button>'
+    +   (db.newMenu ? newMenu() : '')
+    + '</div>'
     + '<div class="sb-scroll">' + sidebarRows() + '</div>'
     + '<div class="sb-foot">'
     +   '<div class="sb-foot-2">'
@@ -1343,9 +1694,8 @@ function renderPC(){
 
   let right = '';
   if (isList || isFolder){
-    right = '<button class="tb-ic" data-act="' + (isFolder ? 'new-doc-here' : 'new-doc') + '" title="新建文档">' + I.plus + '</button>'
-      + '<button class="tb-ic" data-act="new-folder" title="新建文件夹">' + I.folder + '</button>'
-      + '<button class="tb-ic" title="更多">' + I.more + '</button>';
+    right = '<button class="tb-ic' + (db.sortMenu ? ' on' : '') + '" data-act="sort-menu" title="排序">' + I.more + '</button>'
+      + (db.sortMenu ? sortMenu() : '');
   } else {
     right = '<span class="tb-saved">已保存</span>'
       + '<button class="tb-map' + (isMap ? ' on' : '') + '" data-act="toggle-map">' + I.map + (isMap ? '大纲笔记' : '思维导图') + '</button>'
@@ -1427,6 +1777,26 @@ function lineMenuHTML(){
   return '<div class="lm" style="left:' + m.left + 'px;top:' + m.top + 'px">' + inner + '</div>';
 }
 
+function newMenu(){
+  const inFolder = db.view === 'folder';
+  return '<div class="pm">'
+    + '<div class="pm-row" data-act="' + (inFolder ? 'new-doc-here' : 'new-doc') + '"><span class="ic2">' + I.docSm + '</span>新建文档</div>'
+    + '<div class="pm-row" data-act="' + (inFolder ? 'new-subfolder' : 'new-folder') + '"><span class="ic2">' + I.folder + '</span>新建文件夹</div>'
+    + '</div>';
+}
+
+function sortMenu(){
+  const row = (v, t) => '<div class="pm-row' + (db.sort === v ? ' on' : '') + '" data-act="set-sort" data-v="' + v + '">' + t + '<i class="rd"></i></div>';
+  return '<div class="pm" style="min-width:196px">'
+    + row('title','按标题 A-Z 排序')
+    + row('ct','按创建时间排序')
+    + row('mt','按编辑时间排序')
+    + row('custom','自定义排序')
+    + '<div class="pm-sep"></div>'
+    + '<div class="pm-row" data-act="toggle-view">网格视图<span class="sw' + (db.listView ? '' : ' on') + '"></span></div>'
+    + '</div>';
+}
+
 function levelMenu(){
   return '<div class="menu">'
     + '<div data-act="fold-all">展开 / 折叠主题<kbd>Ctrl+Alt+Shift+.</kbd></div>'
@@ -1469,7 +1839,6 @@ function renderDocView(){
   return '<div class="doc' + (db.sideOpen ? '' : ' wide') + '" id="docScroll">'
     + '<div class="doc-inner">'
     +   '<h1 class="doc-title" contenteditable="true" spellcheck="false" data-title="' + (focused ? '0' : '1') + '">' + esc(title) + '</h1>'
-    +   (focused ? '' : '<div class="doc-desc" contenteditable="true" spellcheck="false" data-desc="1">' + esc(desc || '') + '</div>')
     +   renderOutline(ol, 'ol', 24, { baseLv, range })
     +   '<div class="doc-add" data-act="add-line">' + I.plus + ' 新主题</div>'
     +   '<div class="doc-foot">'
@@ -1481,11 +1850,11 @@ function renderDocView(){
 }
 
 function renderGrid(parentId, title){
-  const items = kidsOf(parentId);
+  const items = sortItems(kidsOf(parentId));
   const folders = items.filter(n => n.type === 'folder');
   const docs = items.filter(n => n.type === 'doc');
 
-  let h = '<div class="gv"><div class="gv-title">' + esc(title) + '</div><div class="gv-grid">';
+  let h = '<div class="gv"><div class="gv-title">' + esc(title) + '</div><div class="gv-grid' + (db.listView ? ' list' : '') + '">';
 
   folders.forEach(f => {
     h += '<div class="gv-item" data-act="open-folder" data-id="' + f.id + '">'
@@ -1506,8 +1875,8 @@ function renderGrid(parentId, title){
 }
 
 function renderRecent(){
-  const list = db.recent.map(id => db.nodes[id]).filter(Boolean);
-  let h = '<div class="gv"><div class="gv-title">最近编辑</div><div class="gv-grid">';
+  const list = sortItems(db.recent.map(id => db.nodes[id]).filter(Boolean));
+  let h = '<div class="gv"><div class="gv-title">最近编辑</div><div class="gv-grid' + (db.listView ? ' list' : '') + '">';
   list.forEach(d => {
     h += '<div class="gv-item" data-act="open" data-id="' + d.id + '">'
       + '<span class="gv-ic">' + I.fileTile + '</span>'
@@ -1529,141 +1898,288 @@ function renderMapView(){
    7. 移动端渲染
    ========================================================== */
 function renderM(){
-  if (db.mView === 'doc') return renderMDoc();
-  if (db.mView === 'folder') return renderMFolder();
-  if (db.mTab !== 'docs') return renderMBlank();
-  return renderMList();
+  let screen;
+  if (db.mView === 'doc') screen = renderMDoc();
+  else if (db.mView === 'folder') screen = renderMFolder();
+  else if (db.mTab === 'flow') screen = renderMFlow();
+  else if (db.mTab === 'me') screen = renderMMe();
+  else screen = renderMHome();
+  return screen + (db.mSheet ? sheetHTML() : '') + (db.mMenuId ? menuHTML() : '')
+    + (db.mPrompt ? promptHTML() : '') + (db.mToast ? toastHTML() : '');
 }
 
-function renderMBlank(){
-  const cfg = db.mTab === 'flow'
-    ? { t:'捷径', d:'常用模板和快捷入口', ic:I.tabBolt }
-    : { t:'个人', d:'账号、设置与偏好', ic:I.tabMe };
+/* 悬浮胶囊：文档 / 新建 / 我的 */
+function dockHTML(){
+  const t = db.mTab;
+  return '<nav class="mi-dock">'
+    + '<button class="' + (t === 'all' ? 'on' : '') + '" data-act="m-tab" data-t="all" aria-label="文档">'
+    +   (t === 'all' ? I.mHomeOn : I.mHome) + '</button>'
+    + '<button class="add" data-act="m-new-open" aria-label="新建">' + I.mPlus + '</button>'
+    + '<button class="' + (t === 'me' ? 'on' : '') + '" data-act="m-tab" data-t="me" aria-label="我的">'
+    +   I.mMe + '</button>'
+    + '</nav>';
+}
 
-  return '<div class="m">'
-    + '<div class="m-head"><h1>' + cfg.t + '</h1></div>'
-    + '<div style="flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding-bottom:70px">'
-    +   '<span style="color:#D6D7DE">' + cfg.ic + '</span>'
-    +   '<div style="font-size:12.5px;color:#B4B5BC">' + cfg.d + '</div>'
-    +   '<div style="font-size:11px;color:#C9CAD1">这个版本先不做</div>'
+function segHTML(){
+  const t = db.mTab;
+  return '<header class="mi-top">'
+    + '<div class="mi-seg">'
+    +   '<button class="' + (t === 'all' ? 'on' : '') + '" data-act="m-tab" data-t="all">全部</button>'
+    +   '<button class="' + (t === 'flow' ? 'on' : '') + '" data-act="m-tab" data-t="flow">捷径</button>'
     + '</div>'
-    + '<nav class="m-tab">'
-    +   '<div data-act="m-tab" data-t="docs">' + I.tabDoc + '<span>文档</span></div>'
-    +   '<div class="' + (db.mTab==='flow'?'on':'') + '" data-act="m-tab" data-t="flow">' + I.tabBolt + '<span>捷径</span></div>'
-    +   '<div class="' + (db.mTab==='me'?'on':'') + '" data-act="m-tab" data-t="me">' + I.tabMe + '<span>个人</span></div>'
-    + '</nav>'
+    + '<div class="mi-acts">'
+    +   '<button data-act="m-search" aria-label="搜索">' + I.mSearch + '</button>'
+    +   '<button data-act="m-more" aria-label="更多">' + I.mMore + '</button>'
+    + '</div>'
+    + '</header>';
+}
+
+/* 卡片：文件 / 文件夹共用一套几何 */
+function cardHTML(n){
+  const isF = n.type === 'folder';
+  const ico = isF ? I.folderSolid : I.fileTile;
+  const meta = isF ? kidsOf(n.id).length + ' 项' : esc(n.mtime || '刚刚');
+  return '<div class="mi-card" ' + (isF ? 'data-act="m-folder"' : 'data-act="m-open"') + ' data-id="' + n.id + '">'
+    + '<button class="more" data-act="m-item-menu" data-id="' + n.id + '" aria-label="更多操作">' + I.mMoreS + '</button>'
+    + '<div class="ico">' + ico + '</div>'
+    + '<div class="nm">' + esc(n.name) + '</div>'
+    + '<time class="mt">' + meta + '</time>'
     + '</div>';
 }
 
-function renderMList(){
+function renderMHome(){
+  // 文件夹在前，文档按最近编辑排——和幕布首页的信息顺序一致
+  const nodes = Object.values(db.nodes);
+  const byTime = (a, b) => (b.mt || 0) - (a.mt || 0);
+  const all = nodes.filter(n => n.type === 'folder' && !n.parent).sort(byTime)
+    .concat(nodes.filter(n => n.type === 'doc').sort(byTime));
+  let g = '';
+  all.forEach(n => { g += cardHTML(n); });
 
-  const docs = Object.values(db.nodes).filter(n => n.type === 'doc').slice(0, 5);
-  const folders = Object.values(db.nodes).filter(n => n.type === 'folder');
-
-  let list = '';
-  list += '<div class="m-sec">文件夹<span class="add" data-act="new-folder">+</span></div>';
-  folders.forEach(f => {
-    list += '<div class="m-row" data-act="m-folder" data-id="' + f.id + '">'
-      + '<span class="m-ic fold">' + I.folder + '</span>'
-      + '<span class="m-t"><b>' + esc(f.name) + '</b><em>' + kidsOf(f.id).length + ' 篇</em></span>'
-      + '</div>';
-  });
-  list += '<div class="m-sec">最近</div>';
-  docs.forEach(d => {
-    list += '<div class="m-row" data-act="m-open" data-id="' + d.id + '">'
-      + '<span class="m-ic">' + I.docSm + '</span>'
-      + '<span class="m-t"><b>' + esc(d.name) + '</b><em>' + esc(d.mtime) + ' · ' + d.outline.length + ' 个主题</em></span>'
-      + '</div>';
-  });
-
-  return '<div class="m">'
-    + '<div class="m-head"><h1>文档</h1><div class="m-acts">' + I.search + I.more + '</div></div>'
-    + '<div class="m-tip"><i></i>共 ' + Object.values(db.nodes).filter(n=>n.type==='doc').length + ' 篇 · 刚刚同步</div>'
-    + '<div class="m-scroll">' + list + '</div>'
-    + '<div class="m-fade"></div>'
-    + '<div class="m-fab" data-act="new-doc">' + I.plus + '</div>'
-    + '<nav class="m-tab">'
-    +   '<div class="' + (db.mTab==='docs'?'on':'') + '" data-act="m-tab" data-t="docs">' + I.tabDoc + '<span>文档</span></div>'
-    +   '<div class="' + (db.mTab==='flow'?'on':'') + '" data-act="m-tab" data-t="flow">' + I.tabBolt + '<span>捷径</span></div>'
-    +   '<div class="' + (db.mTab==='me'?'on':'') + '" data-act="m-tab" data-t="me">' + I.tabMe + '<span>个人</span></div>'
-    + '</nav>'
+  return '<div class="mi">'
+    + segHTML()
+    + '<div class="mi-scroll">'
+    +   (all.length ? '<div class="mi-grid">' + g + '</div>'
+                   : '<div class="mi-empty">' + I.tabDoc + '还没有内容，点下面 ＋ 新建一个</div>')
+    + '</div>'
+    + dockHTML()
     + '</div>';
 }
+
+const TPL = [
+  { k:'review', t:'复盘模板', d:'做对的 / 做错的 / 下次', rows:[[0,'做对的'],[1,''],[0,'做错的'],[1,''],[0,'下次不做'],[1,'']] },
+  { k:'meeting', t:'会议纪要', d:'结论 / 待办 / 负责人', rows:[[0,'结论'],[1,''],[0,'待办'],[1,'@ 谁 · 何时'],[0,'下次会议'],[1,'']] },
+  { k:'weekly', t:'周报', d:'进展 / 风险 / 下周', rows:[[0,'本周进展'],[1,''],[0,'风险'],[1,''],[0,'下周'],[1,'']] },
+  { k:'book', t:'读书笔记', d:'观点 / 金句 / 启发', rows:[[0,'核心观点'],[1,''],[0,'摘句'],[1,''],[0,'对我的启发'],[1,'']] },
+  { k:'okr', t:'OKR 拆解', d:'目标 / 关键结果', rows:[[0,'目标 O'],[1,'KR 1'],[1,'KR 2'],[0,'当前进度'],[1,'']] },
+  { k:'checkin', t:'打卡模板', d:'输入 / 加工 / 输出', rows:[[0,'输入'],[1,'每天一个来源'],[0,'加工'],[1,'写成自己的话'],[0,'输出'],[1,'发出去']] },
+];
+
+function renderMFlow(){
+  let g = '';
+  TPL.forEach(t => {
+    let bars = '';
+    t.rows.slice(0, 4).forEach(() => { bars += '<i></i>'; });
+    g += '<button class="mi-tpl" data-act="m-tpl" data-k="' + t.k + '">'
+      + '<div class="prev">' + bars + '</div>'
+      + '<h3>' + t.t + '</h3><p>' + t.d + '</p>'
+      + '</button>';
+  });
+
+  return '<div class="mi">'
+    + segHTML()
+    + '<div class="mi-scroll">'
+    +   '<div class="mi-cap">挑一个模板，直接开始写</div>'
+    +   '<div class="mi-grid">' + g + '</div>'
+    + '</div>'
+    + dockHTML()
+    + '</div>';
+}
+
+function renderMMe(){
+  const docs = Object.values(db.nodes).filter(n => n.type === 'doc');
+  const topics = docs.reduce((s, d) => s + d.outline.length, 0);
+  const words = docs.reduce((s, d) => s + d.outline.reduce((x, l) => x + (l.text || '').length, 0), 0);
+  const fmt = (n) => n >= 10000 ? (n / 10000).toFixed(1) + 'w' : String(n);
+
+  // 今日状态的小点阵：密度即活跃度，纯装饰
+  let dots = '';
+  for (let i = 0; i < 36; i++){
+    const r = (i * 37) % 11;
+    dots += '<i class="' + (r > 7 ? 'hi' : r > 4 ? 'on' : '') + '"></i>';
+  }
+
+  const li = (ic, lb, val, act) => '<button class="mi-li"' + (act ? ' data-act="' + act + '"' : '') + '>'
+    + '<span class="ic">' + ic + '</span><span class="lb">' + lb + '</span>'
+    + (val ? '<span class="val">' + val + '</span>' : '')
+    + '<span class="ch">' + I.mChev + '</span></button>';
+
+  return '<div class="mi">'
+    + '<div class="mi-scroll" style="padding-top:10px;padding-bottom:78px">'
+    +   '<div class="mi-me-head">'
+    +     '<div class="mi-av">榛</div>'
+    +     '<div><div class="nm">榛佑</div><div class="id">ID 33001175</div></div>'
+    +   '</div>'
+    +   '<div class="mi-stats">'
+    +     '<div><b>' + docs.length + '</b><span>文档篇数</span></div>'
+    +     '<div><b>' + topics + '</b><span>主题数</span></div>'
+    +     '<div><b>' + fmt(words) + '</b><span>编辑字数</span></div>'
+    +   '</div>'
+    +   '<div class="mi-vip">' + I.mTrophy
+    +     '<span class="t">开通高级版 · 无限层级</span>'
+    +     '<button data-act="m-soon">去开通</button>'
+    +   '</div>'
+    +   '<div class="mi-mood">' + I.mSun
+    +     '<div class="t"><em>今日状态</em><b>初露锋芒</b></div>'
+    +     '<div class="mi-dots">' + dots + '</div>'
+    +   '</div>'
+    +   '<div class="mi-box">'
+    +     li(I.meTrophy, '幕布精选', '', 'm-soon')
+    +     li(I.meStar, '我的精选收藏', '', 'm-soon')
+    +     li(I.meBook, '玩转幕布', '', 'm-soon')
+    +   '</div>'
+    +   '<div class="mi-box">'
+    +     li(I.meCloud, '云空间', '282.03M / 1G')
+    +     li(I.meTrash, '回收站')
+    +   '</div>'
+    +   '<div class="mi-box">'
+    +     li(I.meGear, '通用设置', '', 'm-soon')
+    +     li(I.meHelp, '帮助与反馈', '', 'm-soon')
+    +     li(I.meLog, '更新日志', '', 'm-soon')
+    +   '</div>'
+    + '</div>'
+    + dockHTML()
+    + '</div>';
+}
+
+function sheetHTML(){
+  const cell = (ic, lb, act, extra) =>
+    '<button data-act="' + act + '"' + (extra || '') + '>' + ic + '<span>' + lb + '</span></button>';
+
+  return '<div class="mi-mask" data-act="m-new-close"></div>'
+    + '<div class="mi-sheet">'
+    +   '<div class="mi-sheet-top"><b>新建</b>'
+    +     '<button class="x" data-act="m-new-close" aria-label="关闭">' + I.mClose + '</button></div>'
+    +   '<div class="mi-sheet-grid">'
+    +     cell(I.niDoc, '大纲笔记', 'm-new-doc')
+    +     cell(I.niMap, '思维导图', 'm-soon')
+    +     cell(I.niFolder, '文件夹', 'm-new-folder')
+    +     cell(I.niImport, '导入', 'm-soon')
+    +     cell(I.niPaste, '粘贴文字', 'm-soon')
+    +     cell(I.niScan, '拍照扫描', 'm-soon')
+    +     cell(I.niExtract, '文档提取', 'm-soon')
+    +     cell(I.niVoice, '语音转大纲', 'm-soon')
+    +   '</div>'
+    +   '<button class="mi-sheet-foot" data-act="m-tpl-go">从模板创建' + I.mChev + '</button>'
+    + '</div>';
+}
+
+function menuHTML(){
+  const n = db.nodes[db.mMenuId];
+  if (!n) return '';
+  return '<div class="mi-mask" data-act="m-menu-close"></div>'
+    + '<div class="mi-menu">'
+    +   '<div class="ttl">' + esc(n.name) + '</div>'
+    +   '<button data-act="m-rename" data-id="' + n.id + '">' + I.note + '重命名</button>'
+    +   '<button class="danger" data-act="m-del-node" data-id="' + n.id + '">' + I.trash + '删除</button>'
+    + '</div>';
+}
+
+function toastHTML(){
+  return '<div class="mi-toast">' + esc(db.mToast) + '</div>';
+}
+
+function promptHTML(){
+  const p = db.mPrompt;
+  return '<div class="mi-mask" data-act="m-prompt-cancel"></div>'
+    + '<div class="mi-sheet mi-prompt">'
+    +   '<div class="mi-sheet-top"><b>' + esc(p.title) + '</b>'
+    +     '<button class="x" data-act="m-prompt-cancel" aria-label="关闭">' + I.mClose + '</button></div>'
+    +   '<input class="mi-input" id="miInput" value="' + esc(p.value || '') + '" placeholder="输入名称" autocomplete="off">'
+    +   '<div class="mi-prompt-a">'
+    +     '<button data-act="m-prompt-cancel">取消</button>'
+    +     '<button class="pri" data-act="m-prompt-ok">保存</button>'
+    +   '</div>'
+    + '</div>';
+}
+
 
 function renderMFolder(){
   const f = db.nodes[db.mFolder];
-  const items = f ? kidsOf(f.id) : [];
-  const docs = items.filter(n => n.type === 'doc');
-  const subs = items.filter(n => n.type === 'folder');
+  const items = f ? kidsOf(f.id).sort((a, b) => (b.mt || 0) - (a.mt || 0)) : [];
 
-  let h = '<div class="mv2-head">'
-    + '<button class="bk" data-act="m-back">' + I.back + '</button>'
-    + '<span class="grow" style="font-size:12.5px;font-weight:600;color:#22232A;text-align:center">' + esc(f ? f.name : '文件夹') + '</span>'
-    + '<button class="act" data-act="new-doc-here">' + I.plus + '</button>'
-    + '</div><div class="m-scroll">';
+  let h = '<div class="mi-bar">'
+    + '<button class="mi-ib" data-act="m-back" aria-label="返回">' + I.mBack + '</button>'
+    + '<button class="mi-ib" data-act="m-search" aria-label="搜索">' + I.mSearch + '</button>'
+    + '<span class="grow"></span>'
+    + '<button class="mi-ib" data-act="new-doc-here" aria-label="新建">' + I.mPlus + '</button>'
+    + '<button class="mi-ib" data-act="m-soon" aria-label="更多">' + I.mMore + '</button>'
+    + '</div>'
+    + '<div style="padding:2px 16px 11px;font-size:17px;font-weight:700;letter-spacing:-.012em;color:#111216">'
+    +   esc(f ? f.name : '文件夹') + '</div>'
+    + '<div class="mi-scroll">';
 
-  if (subs.length){
-    h += '<div class="m-sec">子文件夹</div>';
-    subs.forEach(s => {
-      h += '<div class="m-row" data-act="m-folder" data-id="' + s.id + '">'
-        + '<span class="m-ic fold">' + I.folder + '</span>'
-        + '<span class="m-t"><b>' + esc(s.name) + '</b><em>' + kidsOf(s.id).length + ' 篇</em></span></div>';
-    });
-  }
-
-  if (docs.length){
-    h += '<div class="m-sec">文档</div>';
-    docs.forEach(d => {
-      h += '<div class="m-row" data-act="m-open" data-id="' + d.id + '">'
-        + '<span class="m-ic">' + I.docSm + '</span>'
-        + '<span class="m-t"><b>' + esc(d.name) + '</b><em>' + esc(d.mtime) + ' · ' + d.outline.length + ' 个主题</em></span></div>';
-    });
-  }
-
-  if (!docs.length && !subs.length){
-    h += '<div style="padding:26px 16px;font-size:12.5px;color:#B4B5BC">这个文件夹还是空的，点右上角 + 新建一篇。</div>';
+  if (items.length){
+    h += '<div class="mi-grid">';
+    items.forEach(n => { h += cardHTML(n); });
+    h += '</div>';
+  } else {
+    h += '<div class="mi-empty">' + I.folderSolid + '空的。点右上角 ＋ 往这里放第一篇。</div>';
   }
 
   h += '</div>';
-  return '<div class="m" style="position:relative">' + h + '</div>';
+  return '<div class="mi">' + h + '</div>';
 }
 
 function renderMDoc(){
   const doc = cur();
   const isMap = db.mMap;
 
-  const head = '<div class="mv2-head">'
-    + '<button class="bk" data-act="m-back">' + I.back + '</button>'
+  const head = '<div class="mi-bar">'
+    + '<button class="mi-ib" data-act="m-back" aria-label="返回列表">' + I.mBack + '</button>'
     + '<span class="grow"></span>'
-    + '<button class="act' + (isMap ? ' on' : '') + '" data-act="m-map">' + I.map + (isMap ? '大纲' : '导图') + '</button>'
-    + '<button class="act">' + I.more + '</button>'
+    + '<button class="mi-toggle' + (isMap ? ' on' : '') + '" data-act="m-map">'
+    +   (isMap ? I.mOutline + '大纲' : I.mMap + '导图') + '</button>'
+    + '<button class="mi-ib" data-act="m-soon" aria-label="更多">' + I.mMore + '</button>'
     + '</div>';
 
+  const fmtOn = (k) => { const n = cur().outline[activeLineIdx()]; return n && n.fmt && n.fmt[k] ? ' on' : ''; };
+
   if (isMap){
-    return '<div class="mv2">' + head
-      + '<div class="mv" style="flex:1 1 auto;min-height:0">'
-      +   mindmap(buildMapTree(doc.outline), { w: 258, h: 428 }, MAP_THEME)
+    return '<div class="mi-doc">' + head
+      + '<div class="mi-map">'
+      +   mindmap(buildMapTree(doc.outline), { w: 258, h: 428 }, MAP_THEME, { raw:true })
       + '</div>'
-      + '<div class="mv2-mapbar">'
-      +   '<b data-act="m-map-style">风格</b>'
-      +   '<b data-act="m-map-layout">结构</b>'
-      +   '<b class="pri" data-act="m-map-add">' + I.plus + '节点</b>'
+      + '<div class="mi-mapbar">'
+      +   '<button data-act="m-soon">风格</button>'
+      +   '<button data-act="m-soon">结构</button>'
+      +   '<button class="pri" data-act="m-add-node">＋ 节点</button>'
       + '</div>'
       + '</div>';
   }
 
-  return '<div class="mv2">' + head
-    + '<div class="mv2-body">'
-    +   '<div class="mv2-title" contenteditable="true" spellcheck="false" data-title="1">' + esc(doc.name) + '</div>'
-    +   renderOutline(doc.outline, 'm-ol', 18)
+  return '<div class="mi-doc">' + head
+    + '<div class="mi-doc-body">'
+    +   '<div class="mi-title" contenteditable="true" spellcheck="false" data-title="1">' + esc(doc.name) + '</div>'
+    +   renderOutline(doc.outline, 'mi-ol', 17)
     + '</div>'
-    + '<div class="mv2-bar">'
-    +   '<b data-act="m-indent">' + I.tabIn + '子级</b>'
-    +   '<b data-act="m-outdent">' + I.tabOut + '升级</b>'
-    +   '<b data-act="m-uplevel">' + I.up + '</b>'
-    +   '<b data-act="m-downlevel">' + I.down + '</b>'
-    +   '<b class="hi" data-act="m-done">' + I.check + '完成</b>'
-    +   '<b class="ic" data-act="m-del">' + I.trash + '</b>'
+    + '<div class="mi-fmt">'
+    +   '<button class="bd' + fmtOn('bold') + '" data-act="m-fmt" data-f="bold" aria-label="加粗">B</button>'
+    +   '<button class="it' + fmtOn('italic') + '" data-act="m-fmt" data-f="italic" aria-label="斜体">I</button>'
+    +   '<button class="un' + fmtOn('underline') + '" data-act="m-fmt" data-f="underline" aria-label="下划线">U</button>'
+    +   '<button class="st' + fmtOn('strike') + '" data-act="m-fmt" data-f="strike" aria-label="删除线">S</button>'
+    +   '<span class="sep"></span>'
+    +   '<button class="hl" data-act="m-mark" aria-label="高亮">' + I.mPen + '</button>'
+    +   '<button class="co" data-act="m-color" aria-label="字色">A</button>'
+    +   '<button data-act="m-style" aria-label="标题层级">H</button>'
+    + '</div>'
+    + '<div class="mi-ops">'
+    +   '<button data-act="m-indent" aria-label="降一级">' + I.tabIn + '</button>'
+    +   '<button data-act="m-outdent" aria-label="升一级">' + I.tabOut + '</button>'
+    +   '<button data-act="m-todo" aria-label="待办">' + I.check + '</button>'
+    +   '<button data-act="m-del" aria-label="删除该行">' + I.trash + '</button>'
+    +   '<span class="grow"></span>'
+    +   '<button class="pri" data-act="m-blur">完成</button>'
     + '</div>'
     + '</div>';
 }
@@ -1698,6 +2214,48 @@ function render(){
   stage.className = 'stage' + (devMode === 'm' ? ' solo' : '') + (devMode === 'pc' ? ' only-pc' : '');
   stage.innerHTML = winShell(renderPC()) + phoneShell(renderM());
   fit();
+  fixSelfH();
+  centerMap();
+  if (db.mPrompt){
+    const el = $('#miInput');
+    if (el) setTimeout(() => { el.focus(); el.select(); }, 40);
+  }
+}
+
+/* 手机导图：进图时把根节点滚到可视区偏上的位置 */
+function centerMap(){
+  const box = document.querySelector('.mi-map');
+  if (!box) return;
+  const svg = box.querySelector('svg');
+  if (!svg || !svg.dataset.rooty) return;
+  box.scrollTop = Math.max(0, +svg.dataset.rooty - box.clientHeight * 0.4);
+  box.scrollLeft = 0;
+}
+
+/* 渲染后实测每个 has-kids 行自身竖线应延伸的高度：
+   从本行 top 起，到最后一个可见子孙行的 bottom。 */
+function fixSelfH(){
+  document.querySelectorAll('.ol').forEach(olEl => {
+    const rows = Array.from(olEl.querySelectorAll(':scope > .ln'));
+    rows.forEach((r, i) => {
+      if (!r.classList.contains('has-kids') || r.classList.contains('folded')){
+        r.style.removeProperty('--self-h');
+        return;
+      }
+      const endI = +r.dataset.selfEnd;
+      if (!(endI > i) || !rows[endI]){ r.style.removeProperty('--self-h'); return; }
+      // 竖线两端与各自圆点边缘的留白必须相等（GAP），所以线尾按"下一行的圆点"算，
+      // 而不是按最后一个子孙行的底边算。
+      const GAP = 8, R = 3;
+      const half = parseFloat(getComputedStyle(r).getPropertyValue('--lh')) / 2;
+      const start = half + R + GAP;                       // 本行圆点下方 GAP
+      const next = rows[endI + 1];
+      const endY = next
+        ? next.offsetTop + half - R - GAP                 // 下一行圆点上方 GAP
+        : rows[endI].offsetTop + rows[endI].offsetHeight;
+      r.style.setProperty('--self-h', Math.max(0, endY - r.offsetTop - start) + 'px');
+    });
+  });
 }
 
 function fit(){
@@ -1749,6 +2307,7 @@ function closeDialog(){
 /* 行内编辑：输入即写回模型，不重渲染（避免光标丢失） */
 document.addEventListener('input', (e) => {
   const t = e.target;
+  if (t.closest && t.closest('.ln')) fixSelfH();
   if (t.dataset.title){
     const d = cur();
     d.name = t.textContent.trim() || '无标题';
@@ -1819,14 +2378,16 @@ document.addEventListener('click', (e) => {
   if (db.lineMenu && !e.target.closest('.lm') && !(el && el.dataset.act === 'linemenu')){
     db.lineMenu = null; staleMenu = true;
   }
-
-  // 点行内任意位置 → 选中该行（不重绘，避免打断输入）
-  const ln = e.target.closest('.ln');
-  if (ln && ln.dataset.nid !== db.selLine){
-    document.querySelectorAll('.ln.sel').forEach(x => x.classList.remove('sel'));
-    ln.classList.add('sel');
-    db.selLine = ln.dataset.nid;
+  if (db.newMenu && !e.target.closest('.pm') && !(el && el.dataset.act === 'new-menu')){
+    db.newMenu = false; staleMenu = true;
   }
+  if (db.sortMenu && !e.target.closest('.pm') && !(el && el.dataset.act === 'sort-menu')){
+    db.sortMenu = false; staleMenu = true;
+  }
+
+  // 点行内不再自动高亮；只有点 ···（linemenu）时由 openLineMenu 设置 db.selLine
+  const ln = e.target.closest('.ln');
+  void ln;
 
   // 设备切换
   const dev = e.target.closest('[data-dev]');
@@ -1854,10 +2415,14 @@ document.addEventListener('click', (e) => {
   if (act === 'fold-all'){ foldAll(); return; }
   if (act === 'level'){ collapseToLevel(+el.dataset.n); return; }
   if (act === 'toggle-map'){ db.view = db.view === 'map' ? 'doc' : 'map'; render(); return; }
-  if (act === 'new-doc'){ openDialog('new-doc', '新建文档', '文档标题'); return; }
-  if (act === 'new-doc-here'){ openDialog('new-doc-here', '新建文档', '文档标题'); return; }
-  if (act === 'new-folder'){ openDialog('new-folder', '新建文件夹', '文件夹名称'); return; }
-  if (act === 'new-subfolder'){ openDialog('new-subfolder', '新建子文件夹', '文件夹名称'); return; }
+  if (act === 'new-menu'){ db.newMenu = !db.newMenu; db.sortMenu = false; db.menu = false; render(); return; }
+  if (act === 'sort-menu'){ db.sortMenu = !db.sortMenu; db.newMenu = false; db.menu = false; render(); return; }
+  if (act === 'set-sort'){ db.sort = el.dataset.v; db.sortMenu = false; render(); return; }
+  if (act === 'toggle-view'){ db.listView = !db.listView; render(); return; }
+  if (act === 'new-doc'){ db.newMenu = false; openDialog('new-doc', '新建文档', '文档标题'); return; }
+  if (act === 'new-doc-here'){ db.newMenu = false; openDialog('new-doc-here', '新建文档', '文档标题'); return; }
+  if (act === 'new-folder'){ db.newMenu = false; openDialog('new-folder', '新建文件夹', '文件夹名称'); return; }
+  if (act === 'new-subfolder'){ db.newMenu = false; openDialog('new-subfolder', '新建子文件夹', '文件夹名称'); return; }
 
   if (act === 'add-line'){
     const ol = cur().outline;
@@ -1919,20 +2484,129 @@ document.addEventListener('click', (e) => {
   if (act === 'dlg-ok'){ confirmDialog(); return; }
 
   // 移动端
-  if (act === 'm-open'){ openDoc(id); db.mView = 'doc'; db.mMap = false; render(); return; }
+  if (act === 'm-open'){ openDoc(id); db.mView = 'doc'; db.mMap = false; db.mTab = 'all'; render(); return; }
   if (act === 'm-folder'){ db.mFolder = id; db.folderId = id; db.mView = 'folder'; render(); return; }
   if (act === 'm-back'){ db.mView = 'list'; db.mMap = false; render(); return; }
-  if (act === 'm-tab'){ db.mTab = el.dataset.t; render(); return; }
+  if (act === 'm-tab'){ db.mTab = el.dataset.t; db.mView = 'list'; db.mMap = false; render(); return; }
   if (act === 'm-map'){ db.mMap = !db.mMap; render(); return; }
+
+  if (act === 'm-new-open'){ db.mSheet = true; render(); return; }
+  if (act === 'm-new-close'){ db.mSheet = false; render(); return; }
+  if (act === 'm-new-doc'){ db.mSheet = false; db.mPrompt = { mode:'new-doc', title:'新建文档', value:'' }; render(); return; }
+  if (act === 'm-new-folder'){ db.mSheet = false; db.mPrompt = { mode:'new-folder', title:'新建文件夹', value:'' }; render(); return; }
+  if (act === 'm-tpl-go'){ db.mSheet = false; db.mTab = 'flow'; render(); return; }
+  if (act === 'm-prompt-cancel'){ db.mPrompt = null; render(); return; }
+  if (act === 'm-prompt-ok'){ confirmPrompt(); return; }
+  if (act === 'm-tpl'){
+    const t = TPL.find(x => x.k === el.dataset.k);
+    if (!t) return;
+    const d = { id:nid(), type:'doc', name:t.t, parent:null, outline:mkOutline(t.rows), mtime:'刚刚' };
+    addNode(d); db.recent.unshift(d.id);
+    db.mTab = 'all'; openDoc(d.id); db.mView = 'doc';
+    render(); return;
+  }
+  if (act === 'm-item-menu'){ db.mMenuId = id; render(); return; }
+  if (act === 'm-menu-close'){ db.mMenuId = null; render(); return; }
+  if (act === 'm-rename'){ db.mMenuId = null; db.mPrompt = { mode:'rename', id, title:'重命名', value:(db.nodes[id] || {}).name || '' }; render(); return; }
+  if (act === 'm-del-node'){ db.mMenuId = null; delNode(id); render(); return; }
+  if (act === 'm-soon' || act === 'm-search' || act === 'm-more'){ toast('这个入口先放着，原型只做了主要链路'); return; }
+  if (act === 'm-blur'){ if (document.activeElement) document.activeElement.blur(); return; }
+  if (act === 'm-add-node'){ const ol = cur().outline; ol.push({ id:nid(), text:'', level:0, done:false, collapsed:false }); render(); return; }
 
   const sel = activeLineIdx();
   if (act === 'm-indent'){ if (sel !== null) setLevel(sel, 1); return; }
   if (act === 'm-outdent'){ if (sel !== null) setLevel(sel, -1); return; }
-  if (act === 'm-uplevel'){ if (sel !== null) moveLine(sel, -1); return; }
-  if (act === 'm-downlevel'){ if (sel !== null) moveLine(sel, 1); return; }
-  if (act === 'm-done'){ if (sel !== null) toggleDone(sel); return; }
   if (act === 'm-del'){ if (sel !== null) removeLine(sel); return; }
+  if (act === 'm-todo'){
+    if (sel === null) return;
+    const n = cur().outline[sel];
+    n.todo = !n.todo;
+    if (!n.todo) n.done = false;
+    render(); return;
+  }
+  if (act === 'm-fmt'){
+    if (sel === null) return;
+    const n = cur().outline[sel];
+    n.fmt = n.fmt || {};
+    const k = el.dataset.f;
+    n.fmt[k] = !n.fmt[k];
+    render(); return;
+  }
+  if (act === 'm-mark'){
+    if (sel === null) return;
+    const n = cur().outline[sel];
+    if (n.mark) delete n.mark; else n.mark = '#FFF2A8';
+    render(); return;
+  }
+  if (act === 'm-color'){
+    if (sel === null) return;
+    const C = ['#D64545','#2F6BFF','#1F9D55','#8A5CF6'];
+    const n = cur().outline[sel];
+    const i = C.indexOf(n.color);
+    if (i === C.length - 1 || i === -1){ delete n.color; } else { n.color = C[i + 1]; }
+    render(); return;
+  }
+  if (act === 'm-style'){
+    if (sel === null) return;
+    const n = cur().outline[sel];
+    const cur0 = n.style == null ? 3 : n.style;
+    n.style = ({ 3:2, 2:1, 1:0, 0:3 })[cur0];
+    render(); return;
+  }
 });
+
+/* 轻提示：1.6s 后自清 */
+let toastTimer = null;
+function toast(msg){
+  db.mToast = msg;
+  render();
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { db.mToast = null; render(); }, 1600);
+}
+
+/* 手机内输入面板的确认 */
+function confirmPrompt(){
+  const p = db.mPrompt;
+  if (!p) return;
+  const el = $('#miInput');
+  const v = el ? el.value.trim() : '';
+  if (!v){ if (el) el.focus(); return; }
+
+  if (p.mode === 'rename'){
+    const n = db.nodes[p.id];
+    if (n){ n.name = v; n.mt = ++SEQ; }
+  } else if (p.mode === 'new-folder'){
+    const f = { id:nid(), type:'folder', name:v, parent:null, tint:Object.keys(db.nodes).length % 6 };
+    addNode(f); db.roots.push(f.id);
+  } else {
+    const parent = p.mode === 'new-doc-here' ? db.mFolder : null;
+    const d = { id:nid(), type:'doc', name:v, parent, outline:mkOutline([[0,'第一个主题']]), mtime:'刚刚' };
+    addNode(d);
+    db.recent.unshift(d.id);
+    db.openId = d.id;
+  }
+
+  const goDoc = p.mode !== 'rename' && p.mode !== 'new-folder';
+  db.mPrompt = null;
+  if (goDoc){ db.mView = 'doc'; db.mMap = false; }
+  render();
+}
+
+/* 删除节点及其整棵子树 */
+function delNode(id){
+  const walk = (pid) => {
+    Object.values(db.nodes).filter(n => n.parent === pid).forEach(n => {
+      walk(n.id);
+      delete db.nodes[n.id];
+    });
+  };
+  walk(id);
+  delete db.nodes[id];
+  db.roots = db.roots.filter(x => x !== id);
+  db.recent = db.recent.filter(x => x !== id);
+  if (db.openId === id) db.openId = 'd1';
+  if (db.mFolder === id) db.mView = 'list';
+}
 
 function activeLineIdx(){
   const ae = document.activeElement;
@@ -1967,6 +2641,7 @@ function confirmDialog(){
     db.recent.unshift(d.id);
     db.openId = d.id;
     db.view = 'doc';
+    db.mView = 'list';
   }
   closeDialog();
   render();
@@ -1985,6 +2660,7 @@ function openDoc(id){
   const d = db.nodes[id];
   if (!d) return;
   db.openId = id;
+  d.mt = ++SEQ;
   db.view = 'doc';
   db.mMap = false;
   db.menu = false;
@@ -2040,13 +2716,8 @@ function closeLineMenu(){
 }
 
 function setLevelTo(i, lv){
-  const ol = cur().outline;
-  const oldLv = ol[i].level;
-  if (lv === oldLv) return;
-  const diff = lv - oldLv;
-  ol[i].level = lv;
-  let j = i + 1;
-  while (j < ol.length && ol[j].level > oldLv){ ol[j].level += diff; j++; }
+  // H1/H2/H3/T 只改视觉层级，不动缩进（n.level 保持）
+  cur().outline[i].style = lv;
 }
 
 function setLineProp(k, v){
