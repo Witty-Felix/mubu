@@ -40,9 +40,9 @@ export const folderSolid = `<svg width="57.5" height="50" viewBox="0 0 46 40" ar
 
 /* 手机端：官方剪影 259x220（1.18:1）、大圆角、后页折页只露左上一小块、极轻投影 */
 export const folderMobile = `<svg viewBox="0 0 259 220" aria-hidden="true">
-  <path d="M38 18h74c7 0 13 2.4 17.6 6.6L156 46h60a10 10 0 0110 10v10H18V36a18 18 0 0120-18z" fill="#303133"/>
-  <path d="M32 52h195a26 26 0 0126 26v130a26 26 0 01-26 26H32a26 26 0 01-26-26V78a26 26 0 0126-26z" fill="#5C5D5F"/>
-  <path d="M6 80a28 28 0 0128-28h193a28 28 0 0126 28v2H6z" fill="#6A6B6E" opacity=".22"/></svg>`;
+  <path d="M18 40a20 20 0 0120-20h78c6 0 11 2 15 5l22 17h68a20 20 0 0120 20v22H18z" fill="#3D3E40"/>
+  <path d="M34 56h189a20 20 0 0120 20v144a20 20 0 01-20 20H38a20 20 0 01-20-20V76a20 20 0 0116-20z" fill="#5A5B5D"/>
+  <path d="M18 80a24 24 0 0124-24h175a24 24 0 0124 24v2H18z" fill="#636467" opacity=".18"/></svg>`;
 
 export const HANDLE_ICON = `<svg width="16" height="6" viewBox="0 0 16 6" fill="currentColor" aria-hidden="true">
   <circle cx="2" cy="3" r="1.35"/><circle cx="8" cy="3" r="1.35"/><circle cx="14" cy="3" r="1.35"/></svg>`;
