@@ -1,12 +1,12 @@
-/* 移动端外壳：中性灰底 + 白卡；强调色只用在「从模板创建」一处
+/* 移动端外壳：白底 + 白卡；强调色只用在「从模板创建」一处
    结构：顶栏 tabs → 双列卡片 → 悬浮胶囊 dock */
 
 .mi{
   --m-ink:#111216;--m-ink2:#54555E;--m-ink3:#9B9CA4;--m-ink4:#C4C5CD;
-  --m-line:#ECECF0;--m-card:#fff;--m-accent:#5B54E8;--m-r:14px;
+  --m-line:#ECECF0;--m-card:#fff;--m-accent:#5B54E8;--m-r:16px;
   position:relative;display:flex;flex-direction:column;
   height:100vh;height:100dvh;
-  background:#F4F4F6;color:var(--m-ink);font-size:13px;
+  background:#fff;color:var(--m-ink);font-size:13px;
   -webkit-tap-highlight-color:transparent;
   padding-bottom:env(safe-area-inset-bottom,0);
 }
@@ -14,51 +14,53 @@
 
 /* 顶栏：全部 / 捷径 */
 .mi-top{
-  flex:0 0 auto;height:46px;display:flex;align-items:flex-end;justify-content:space-between;
-  padding:0 10px 0 14px;
+  flex:0 0 auto;height:52px;display:flex;align-items:flex-end;justify-content:space-between;
+  padding:0 12px 0 17px;
 }
-.mi-seg{display:flex;align-items:baseline;gap:17px;}
+.mi-seg{display:flex;align-items:baseline;gap:24px;}
 .mi-seg button{
-  position:relative;font-size:16.5px;font-weight:500;letter-spacing:-.012em;
-  color:#A8A9B1;padding:0 0 9px;transition:color .15s;
+  position:relative;font-size:20px;font-weight:500;letter-spacing:-.01em;
+  color:#A4A5AD;padding:0 0 12px;transition:color .15s;
 }
 .mi-seg button.on{font-weight:700;color:var(--m-ink);}
 .mi-seg button.on::after{
-  content:"";position:absolute;left:50%;bottom:3px;transform:translateX(-50%);
-  width:15px;height:2.5px;border-radius:2px;background:var(--m-ink);
+  content:"";position:absolute;left:50%;bottom:4px;transform:translateX(-50%);
+  width:20px;height:3px;border-radius:2px;background:var(--m-ink);
 }
-.mi-acts{display:flex;align-items:center;gap:1px;padding-bottom:5px;}
-.mi-acts button{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;color:#3E3F47;}
+.mi-acts{display:flex;align-items:center;gap:8px;padding-bottom:6px;}
+.mi-acts button{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;color:#33343B;}
 .mi-acts button:active{background:rgba(17,18,22,.06);}
 
 /* 栅格 */
 .mi-scroll{
   flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
-  padding:7px 12px calc(86px + env(safe-area-inset-bottom,0));
+  padding:6px 14px calc(96px + env(safe-area-inset-bottom,0));
   scrollbar-width:none;
 }
 .mi-scroll::-webkit-scrollbar{display:none;}
-.mi-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;}
+.mi-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
 .mi-card{
   position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;
-  min-height:120px;padding:13px 8px 11px;border-radius:var(--m-r);background:var(--m-card);
-  box-shadow:0 1px 2px rgba(17,18,22,.045);
+  min-height:134px;padding:20px 12px 13px;border-radius:var(--m-r);background:var(--m-card);
+  box-shadow:0 0 0 1px #F0F0F4,0 2px 10px -3px rgba(17,18,22,.05);
   transition:transform .13s ease;
 }
 .mi-card:active{transform:scale(.972);}
 .mi-card .more{
-  position:absolute;top:2px;right:2px;width:26px;height:26px;
-  display:grid;place-items:center;border-radius:8px;color:#CBCCD3;
+  position:absolute;top:6px;right:5px;width:28px;height:28px;
+  display:grid;place-items:center;border-radius:8px;color:#8F9099;
 }
 .mi-card .more:active{background:#F4F4F7;}
-.mi-card .ico{height:44px;display:grid;place-items:center;}
+.mi-card .ico{height:52px;display:grid;place-items:center;}
 .mi-card .ico svg{height:100%;width:auto;max-width:100%;}
+.mi-card .ico svg path[fill^="url"]{fill:#58585F;}
+.mi-card .ico svg path[fill="#676979"]{fill:#58585F;}
 .mi-card .nm{
-  margin:9px 0 0;font-size:12px;font-weight:500;line-height:1.42;color:#191A1E;
+  margin:11px 0 0;font-size:14px;font-weight:600;line-height:1.45;color:#141519;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
   overflow:hidden;word-break:break-word;
 }
-.mi-card .mt{margin-top:auto;padding-top:5px;font-size:10px;color:#B7B8C0;font-variant-numeric:tabular-nums;}
+.mi-card .mt{margin-top:auto;padding-top:5px;font-size:11px;color:#B2B3BB;font-variant-numeric:tabular-nums;}
 .mi-cap{font-size:10.5px;font-weight:600;letter-spacing:.05em;color:#A9AAB2;padding:2px 4px 9px;}
 .mi-cap:not(:first-child){padding-top:14px;}
 .mi-empty{
@@ -84,20 +86,20 @@
 
 /* 悬浮胶囊 dock */
 .mi-dock{
-  position:absolute;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0));
-  z-index:30;height:52px;
-  display:flex;align-items:center;justify-content:space-around;padding:0 12px;
-  border-radius:26px;background:rgba(255,255,255,.9);
-  -webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8);
-  box-shadow:0 10px 26px -10px rgba(17,18,22,.24),0 0 0 .5px rgba(17,18,22,.07);
+  position:absolute;left:22px;right:22px;bottom:calc(12px + env(safe-area-inset-bottom,0));
+  z-index:30;height:62px;
+  display:flex;align-items:center;justify-content:space-around;padding:0 16px;
+  border-radius:32px;background:rgba(255,255,255,.86);
+  -webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8);
+  box-shadow:0 6px 30px -6px rgba(17,18,22,.22),0 0 0 .5px rgba(17,18,22,.06);
 }
 .mi-dock button{
-  width:46px;height:36px;display:grid;place-items:center;border-radius:12px;
-  color:#C3C4CC;transition:color .15s;
+  width:52px;height:44px;display:grid;place-items:center;border-radius:14px;
+  color:#8C8D96;transition:color .15s;
 }
 .mi-dock button.on{color:var(--m-ink);}
 .mi-dock .add{
-  width:58px;height:36px;border-radius:18px;background:#17181D;color:#fff;
+  width:66px;height:38px;border-radius:20px;background:#17181D;color:#fff;
   display:grid;place-items:center;transition:transform .13s,background .13s;
 }
 .mi-dock .add:active{transform:scale(.95);background:#000;}

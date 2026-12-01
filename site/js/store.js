@@ -251,6 +251,13 @@ export function relTime(ts) {
   return mo < 12 ? `${mo} 个月前` : `${Math.round(mo / 12)} 年前`;
 }
 
+/** 绝对时间：2026/12/01 19:29（移动端卡片底部时间） */
+export function fmtTime(ts) {
+  const d = new Date(ts);
+  const p = (v) => String(v).padStart(2, '0');
+  return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
 /** 本机已用字节数，移动端「我的」页展示用 */
 export function storageBytes() {
   try {

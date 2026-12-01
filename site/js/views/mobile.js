@@ -1,4 +1,4 @@
-import { kids, get, state, ui, relTime, storageBytes } from '../store.js';
+import { kids, get, state, ui, relTime, fmtTime, storageBytes } from '../store.js';
 import { session } from '../session.js';
 import { esc } from '../util.js';
 import { mkOutline } from '../model.js';
@@ -53,7 +53,7 @@ function dock(tab) {
 
 function card(n) {
   const isFolder = n.type === 'folder';
-  const meta = isFolder ? `${kids(n.id).length} 项` : relTime(n.updatedAt);
+  const meta = fmtTime(n.updatedAt);
   return `<div class="mi-card" data-act="${isFolder ? 'open-folder' : 'open-doc'}" data-id="${n.id}" data-node="${n.id}" role="button" tabindex="0">
     <button class="more" data-act="m-item-menu" data-id="${n.id}" aria-label="更多操作">${mMoreS}</button>
     <div class="ico">${isFolder ? folderSolid : fileTile}</div>
