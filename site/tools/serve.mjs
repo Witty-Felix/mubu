@@ -29,10 +29,10 @@ http.createServer(async (req, res) => {
     return send(res, 501, '{"error":"本地没有后端，前端会进入离线模式"}', 'application/json; charset=utf-8');
   }
 
-  const file = join(ROOT, path);
+  const target = path.endsWith('/') ? join(ROOT, path, 'index.html') : join(ROOT, path);
   try {
-    const buf = await readFile(path.endsWith('/') ? join(file, 'index.html') : file);
-    return send(res, 200, buf, MIME[extname(file)] || 'application/octet-stream');
+    const buf = await readFile(target);
+    return send(res, 200, buf, MIME[extname(target)] || 'application/octet-stream');
   } catch {
     // 这里和生产的 try_files 一致：找不到就走前端路由
     try {
