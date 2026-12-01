@@ -8,3 +8,6 @@ Thumbs.db
 # 编辑器
 .vscode/
 .idea/
+
+# 部署凭据与地址（不进公开仓库）
+.deploy.env

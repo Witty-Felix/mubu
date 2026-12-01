@@ -1,6 +1,6 @@
 # 部署：mubu.324614917.xyz
 
-线上不是托管平台，是阿里云 ECS `192.0.2.10` 上的 Docker。域名 `324614917.xyz` 由腾讯云 DNSPod 解析，`mubu` 是 A 记录指向该机。证书是 `/opt/gateway/certs` 里的泛域名 `*.324614917.xyz`。
+线上不是托管平台，是一台阿里云 ECS 上的 Docker（地址不进仓库，本地 `.deploy.env` 的 `DEPLOY_HOST`）。域名 `324614917.xyz` 由腾讯云 DNSPod 解析，`mubu` 是 A 记录指向该机。证书是 `/opt/gateway/certs` 里的泛域名 `*.324614917.xyz`。
 
 ## 拓扑
 
