@@ -1,0 +1,46 @@
+services:
+  mubu-db:
+    image: postgres:16-alpine
+    container_name: mubu-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mubu
+      POSTGRES_USER: mubu
+      POSTGRES_PASSWORD: ${DB_PASS:?需要设置 DB_PASS}
+    volumes:
+      - ./pgdata:/var/lib/postgresql/data
+    networks:
+      - workbench_default
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mubu -d mubu"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  mubu-api:
+    build: .
+    container_name: mubu-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://mubu:${DB_PASS}@mubu-db:5432/mubu
+      PORT: "8787"
+      ALLOW_SIGNUP: ${ALLOW_SIGNUP:-0}
+    depends_on:
+      mubu-db:
+        condition: service_healthy
+    networks:
+      - workbench_default
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  workbench_default:
+    external: true
