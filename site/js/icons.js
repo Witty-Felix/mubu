@@ -34,9 +34,15 @@ export const fileTile = `<svg width="52" height="52" viewBox="0 0 42 42" aria-hi
   </g></svg>`;
 
 export const folderSolid = `<svg width="57.5" height="50" viewBox="0 0 46 40" aria-hidden="true">
-  <defs><linearGradient id="gradFolder" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7F808D"/><stop offset="1" stop-color="#70707E"/></linearGradient></defs>
-  <path d="M6 2h9q2.6 0 3.2 2.4.5 2 2.8 2H39a5 5 0 015 5V33a5 5 0 01-5 5H7a5 5 0 01-5-5V7a5 5 0 014-5z" fill="#676979"/>
-  <path d="M2 9.6H39a5 5 0 015 5V33a5 5 0 01-5 5H7a5 5 0 01-5-5V9.6z" fill="url(#gradFolder)"/></svg>`;
+  <path d="M5 2h9.4c.8 0 1.6.3 2.2.9l4.4 4.1H38a4 4 0 014 4v23a4 4 0 01-4 4H8a4 4 0 01-4-4V6a4 4 0 014-4z" fill="#4A4B4D"/>
+  <path d="M2.8 12.2C3.1 9.2 4.9 7.2 8 7.2h30.5c3.1 0 4.9 2 4.6 5l-2.6 21.2c-.3 2.6-2 4.6-4.6 4.6H9.5c-2.6 0-4.3-2-4.6-4.6z" fill="#595A5C"/>
+  <path d="M2.8 12.2C3.1 9.2 4.9 7.2 8 7.2h30.5c3.1 0 4.9 2 4.6 5l-.12 1H3.4z" fill="#636467" opacity=".45"/></svg>`;
+
+/* 手机端：前盖直角微圆角、斜面折页、深灰无渐变 */
+export const folderMobile = `<svg viewBox="0 0 253 226" aria-hidden="true">
+  <path d="M40 44a6 6 0 016-6h69l20 20h60a10 10 0 0110 10v118a8 8 0 01-8 8H40z" fill="#3C3D3F"/>
+  <path d="M41 60h160a4 4 0 014 4v122a10 10 0 01-10 10H45a10 10 0 01-10-10V66a6 6 0 016-6z" fill="#595A5C"/>
+  <path d="M41 60h160a4 4 0 014 4v6H35v-4a6 6 0 016-6z" fill="#636467" opacity=".35"/></svg>`;
 
 export const HANDLE_ICON = `<svg width="16" height="6" viewBox="0 0 16 6" fill="currentColor" aria-hidden="true">
   <circle cx="2" cy="3" r="1.35"/><circle cx="8" cy="3" r="1.35"/><circle cx="14" cy="3" r="1.35"/></svg>`;

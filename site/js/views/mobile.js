@@ -2,7 +2,7 @@ import { kids, get, state, ui, relTime, fmtTime, storageBytes } from '../store.j
 import { session } from '../session.js';
 import { esc } from '../util.js';
 import { mkOutline } from '../model.js';
-import { fileTile, folderSolid, trash } from '../icons.js';
+import { fileTile, folderMobile, trash } from '../icons.js';
 import {
   mHome, mHomeOn, mMe, mPlus, mSearchIcon, mMore, mMoreS, mBack, mChev, mClose,
   mMap, mOutline, mPen, tabIn, tabOut, checkCircle, noteIcon, tabDoc,
@@ -56,7 +56,7 @@ function card(n) {
   const meta = fmtTime(n.updatedAt);
   return `<div class="mi-card" data-act="${isFolder ? 'open-folder' : 'open-doc'}" data-id="${n.id}" data-node="${n.id}" role="button" tabindex="0">
     <button class="more" data-act="m-item-menu" data-id="${n.id}" aria-label="更多操作">${mMoreS}</button>
-    <div class="ico">${isFolder ? folderSolid : fileTile}</div>
+    <div class="ico">${isFolder ? folderMobile : fileTile}</div>
     <div class="nm">${esc(n.name)}</div>
     <time class="mt">${esc(meta)}</time>
   </div>`;
@@ -115,7 +115,7 @@ function folderScreen(route) {
     <div class="mi-scroll">
       ${items.length
         ? `<div class="mi-grid">${items.map(card).join('')}</div>`
-        : `<div class="mi-empty">${folderSolid}空的。点右上角 ＋ 往这里放第一篇。</div>`}
+        : `<div class="mi-empty">${folderMobile}空的。点右上角 ＋ 往这里放第一篇。</div>`}
     </div>
     ${overlays()}
   </div>`;
