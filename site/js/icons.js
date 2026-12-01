@@ -40,7 +40,7 @@ export const folderSolid = `<svg width="57.5" height="50" viewBox="0 0 46 40" ar
 
 /* 手机端：官方剪影 259x220（1.18:1）、大圆角、后页折页只露左上一小块、极轻投影 */
 export const folderMobile = `<svg viewBox="0 0 259 220" aria-hidden="true">
-  <path d="M18 40a20 20 0 0120-20h78c6 0 11 2 15 5l22 17h68a20 20 0 0120 20v22H18z" fill="#3D3E40"/>
+  <path d="M18 40a20 20 0 0120-20h78c6 0 11 2 15 5l22 17h68a20 20 0 0120 20v14H18z" fill="#3D3E40"/>
   <path d="M34 56h189a20 20 0 0120 20v144a20 20 0 01-20 20H38a20 20 0 01-20-20V76a20 20 0 0116-20z" fill="#5A5B5D"/>
   <path d="M18 80a24 24 0 0124-24h175a24 24 0 0124 24v2H18z" fill="#636467" opacity=".18"/></svg>`;
 
