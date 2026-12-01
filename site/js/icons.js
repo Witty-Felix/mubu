@@ -38,11 +38,11 @@ export const folderSolid = `<svg width="57.5" height="50" viewBox="0 0 46 40" ar
   <path d="M2.8 12.2C3.1 9.2 4.9 7.2 8 7.2h30.5c3.1 0 4.9 2 4.6 5l-2.6 21.2c-.3 2.6-2 4.6-4.6 4.6H9.5c-2.6 0-4.3-2-4.6-4.6z" fill="#595A5C"/>
   <path d="M2.8 12.2C3.1 9.2 4.9 7.2 8 7.2h30.5c3.1 0 4.9 2 4.6 5l-.12 1H3.4z" fill="#636467" opacity=".45"/></svg>`;
 
-/* 手机端：官方剪影 259x220（1.18:1）、顶部折页保持原样、仅底部两角加大圆角 */
+/* 手机端：官方剪影 259x220（1.18:1）、上两角小圆角、底部两角大圆角、折页保持原样 */
 export const folderMobile = `<svg viewBox="0 0 259 220" aria-hidden="true">
   <path d="M18 40a20 20 0 0120-20h78c6 0 11 2 15 5l22 17h68a20 20 0 0120 20v14H18z" fill="#3D3E40"/>
-  <path d="M34 56h189a20 20 0 0120 20v108a36 36 0 01-36 36H38a36 36 0 01-36-36V76a20 20 0 0116-20z" fill="#5A5B5D"/>
-  <path d="M18 80a24 24 0 0124-24h175a24 24 0 0124 24v2H18z" fill="#636467" opacity=".18"/></svg>`;
+  <path d="M34 56h189a6 6 0 016 6v122a36 36 0 01-36 36H38a36 36 0 01-36-36V62a6 6 0 016-6z" fill="#5A5B5D"/>
+  <path d="M2 62a8 8 0 018-8h211a8 8 0 018 8v2H2z" fill="#636467" opacity=".18"/></svg>`;
 
 export const HANDLE_ICON = `<svg width="16" height="6" viewBox="0 0 16 6" fill="currentColor" aria-hidden="true">
   <circle cx="2" cy="3" r="1.35"/><circle cx="8" cy="3" r="1.35"/><circle cx="14" cy="3" r="1.35"/></svg>`;
