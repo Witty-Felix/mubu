@@ -4,4 +4,4 @@
 set -e
 
 npm run check
-node --test tools/tests/model.mjs tools/tests/sync-conflict.mjs
+node --test tools/tests/model.mjs tools/tests/sync-conflict.mjs tools/tests/mobile-session.mjs tools/tests/sync-machine.mjs tools/tests/input-concerto.mjs
