@@ -97,13 +97,13 @@ check('正文 16px / 常规', await ev(`(() => {
   const s = getComputedStyle(ln.querySelector('.tx'));
   return { size: s.fontSize, weight: s.fontWeight };
 })()`), { size: '16px', weight: '400' });
-check('一级主题自动 20px / 常规', await ev(`(() => {
+check('一级主题与正文同字号（16px / 行高 26）', await ev(`(() => {
   const ln = document.querySelector('.mi-ol .ln[data-style="3"][data-lv="0"]');
   if (!ln) return { missing: true };
   const s = getComputedStyle(ln.querySelector('.tx'));
   return { size: s.fontSize, weight: s.fontWeight, lh: parseFloat(getComputedStyle(ln).getPropertyValue('--lh')) };
-})()`), { size: '20px', weight: '400', lh: 32 });
-check('H3：23px / 中等字重', await ev(`(() => {
+})()`), { size: '16px', weight: '400', lh: 26 });
+check('H3：20px / 常规（对齐官方实测）', await ev(`(() => {
   /* 夹具里不一定有 H3 行，先临时把第一行换成 H3 量一次再恢复 */
   const ln = document.querySelector('.mi-ol .ln');
   const before = ln.dataset.style;
@@ -112,47 +112,22 @@ check('H3：23px / 中等字重', await ev(`(() => {
   const out = { size: s.fontSize, weight: s.fontWeight };
   ln.dataset.style = before;
   return out;
-})()`), { size: '23px', weight: '500' });
+})()`), { size: '20px', weight: '400' });
 
-/* 2b. 层级竖线：每层一根；末段只画半截，且两端留白一样 */
-check('竖线是 1px 且有末段', await ev(`(() => {
+/* 2b. 层级竖线：每层一根、画满整行——同一子树的线末端天然对齐（官方实测） */
+check('竖线是 1px', await ev(`(() => {
   const lines = [...document.querySelectorAll('.mi-ol .gd i')];
-  const half = lines.filter(el => el.hasAttribute('data-last')).length;
-  return { w: lines.length ? getComputedStyle(lines[0]).width : '0', half: half > 0, total: lines.length > 0 };
-})()`), { w: '1px', half: true, total: true });
-check('竖线两端留白一致', await ev(`(() => {
-  const rows = [...document.querySelectorAll('.mi-ol .ln')];
-  const dotY = (ln) => { const r = ln.querySelector('.dot').getBoundingClientRect(); return r.top + r.height / 2; };
-  const gaps = [];
-  rows.forEach((ln, i) => {
-    const next = rows[i + 1];
-    [...ln.querySelectorAll('.gd i')].forEach((el, k) => {
-      if (!el.hasAttribute('data-last') || !next || +next.dataset.lv !== k) return;
-      let parent = null;
-      for (let j = i; j >= 0; j--) if (+rows[j].dataset.lv === k) { parent = rows[j]; break; }
-      if (!parent) return;
-      const top = parent.getBoundingClientRect().bottom - dotY(parent);
-      const bottom = dotY(next) - el.getBoundingClientRect().bottom;
-      gaps.push(Math.round(bottom - top));
-    });
-  });
-  return gaps.length > 0 && gaps.every(g => Math.abs(g) <= 1);
-})()`), true);
-check('子树结束的末段线画满整行', await ev(`(() => {
-  const rows = [...document.querySelectorAll('.mi-ol .ln')];
-  let cases = 0;
+  return { w: lines.length ? getComputedStyle(lines[0]).width : '0', total: lines.length > 0 };
+})()`), { w: '1px', total: true });
+check('所有竖线画满整行（末端对齐）', await ev(`(() => {
   const bad = [];
-  rows.forEach((ln, i) => {
-    const next = rows[i + 1];
-    [...ln.querySelectorAll('.gd i')].forEach((el, k) => {
-      /* 末段且下一行跳回更浅层级（或已是末行）：线要覆盖整行，不能悬在圆点中间 */
-      if (!el.hasAttribute('data-last') || next && +next.dataset.lv >= k) return;
-      cases++;
-      const rowH = ln.getBoundingClientRect().height;
-      if (Math.abs(el.getBoundingClientRect().height - rowH) > 1) bad.push({ i, k });
+  document.querySelectorAll('.mi-ol .ln').forEach(ln => {
+    const rowH = ln.getBoundingClientRect().height;
+    ln.querySelectorAll('.gd i').forEach(el => {
+      if (Math.abs(el.getBoundingClientRect().height - rowH) > 1) bad.push(ln.dataset.nid || ln.dataset.id);
     });
   });
-  return cases > 0 && bad.length === 0;
+  return bad.length === 0;
 })()`), true);
 
 /* 2c. 待办行的样式：圆点 + 方框同时在（按原型结构，方框只在待办行才渲染） */

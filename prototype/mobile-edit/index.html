@@ -78,7 +78,7 @@ button{
 /* 标题：H1 的字号，但不是粗体 */
 .title.tx{
   font-size:24px;line-height:1.34;font-weight:400;letter-spacing:-.01em;color:#141519;
-  margin:2px 0 16px;padding-left:7px;outline:none;caret-color:#111216;
+  margin:2px 0 10px;padding-left:7px;outline:none;caret-color:#111216;
 }
 .title:empty::after{content:"无标题";color:#C9CAD1;}
 
@@ -90,8 +90,6 @@ button{
   padding:3px 0;
   padding-left:calc(var(--lv,0) * 28px);
 }
-.ln[data-lv="0"]{margin-top:14px;}
-.ol > .ln:first-child{margin-top:0;}
 .mode-old .ln.on{background:rgba(17,18,22,.045);border-radius:7px;}
 
 /* 层级竖线：每一层一根，最后一个后代只画到圆点 */
@@ -138,14 +136,12 @@ button{
   min-height:var(--lh);
   -webkit-user-select:text;user-select:text;
 }
-/* 字号对齐官方 App 实测：正文 16/26（行高=字号×1.6）；
-   一级主题自动抬到官方同款 20/32——官方没有手动标题档，层级即字号 */
+/* 字号对齐官方 App 实测：正文 16/26（行高=字号×1.6），字号只由样式档位决定、
+   与缩进层级无关；H3 档对齐官方实测 20/32（官方第一列大字主题就是这一档） */
 .ln[data-style="3"]{--lh:26px;}
 .ln[data-style="3"] .tx{font-size:16px;font-weight:400;color:#25262C;}
-.ln[data-style="3"][data-lv="0"]{--lh:32px;}
-.ln[data-style="3"][data-lv="0"] .tx{font-size:20px;}
-.ln[data-style="2"]{--lh:34px;}
-.ln[data-style="2"] .tx{font-size:23px;font-weight:500;color:#141519;}
+.ln[data-style="2"]{--lh:32px;}
+.ln[data-style="2"] .tx{font-size:20px;font-weight:400;color:#25262C;}
 .ln[data-style="1"]{--lh:37px;}
 .ln[data-style="1"] .tx{font-size:25px;font-weight:500;color:#141519;}
 .ln[data-style="0"]{--lh:40px;}
@@ -636,11 +632,10 @@ function rowHTML(r, i, rows, kids) {
     OLD && r.id === state.activeId ? 'on' : '']
     .filter(Boolean).join(' ');
 
-  /* 每一层一根竖线；这一行是某层最后一个后代时，只画到圆点 */
+  /* 每一层一根竖线、画满整行：同一子树的线末端天然对齐（官方实测，末行之后没有文字也对齐） */
   let gd = '';
   for (let k = 0; k < lv; k++) {
-    const cont = rows[i + 1] && rows[i + 1].level > k;
-    gd += `<i${cont ? '' : ' data-last="1"'} style="left:${k * 28 + 10}px;height:${cont ? '100%' : '50%'}"></i>`;
+    gd += `<i style="left:${k * 28 + 10}px;height:100%"></i>`;
   }
 
   const caret = kids
@@ -672,47 +667,6 @@ function visibleRows() {
   return out;
 }
 
-const dotCenter = (ln) => {
-  const d = ln.querySelector('.dot');
-  const r = d.getBoundingClientRect();
-  return r.top + r.height / 2;
-};
-
-/**
- * 竖线两端的留白要一样：上端离父级圆点多少，下端就离下一个圆点多少。
- * 留白从父行底部到圆点中心量出来（各层级行高不同，不能写死），
- * 再把「最后一个后代」的那截线延长到「下一个圆点 - 同样的留白」。
- */
-function fixGuides() {
-  const rows = [...olEl.children].filter((el) => el.classList.contains('ln'));
-  rows.forEach((ln, i) => {
-    const lv = +ln.dataset.lv;
-    const next = rows[i + 1];
-    if (!lv) return;
-    const nlv = next ? +next.dataset.lv : -1;
-    const box = ln.getBoundingClientRect();
-    const marks = [...ln.querySelectorAll('.gd i')];
-    marks.filter((el) => el.hasAttribute('data-last')).forEach((el) => {
-      const k = marks.indexOf(el);
-      if (nlv === k) {
-        let parent = null;
-        for (let j = i; j >= 0; j--) {
-          if (+rows[j].dataset.lv === k) { parent = rows[j]; break; }
-        }
-        if (!parent) return;
-        const gap = parent.getBoundingClientRect().bottom - dotCenter(parent);
-        const end = dotCenter(next) - gap;
-        const height = Math.round(end - box.top);
-        if (height > 0) el.style.height = height + 'px';
-      } else if (nlv < k) {
-        /* 子树到此结束（下一行跳回更浅层级，或已是末行）：线画满整行，
-           与官方一致——半截线悬在圆点中间，下面会空出一大截 */
-        el.style.height = '100%';
-      }
-    });
-  });
-}
-
 function render() {
   titleEl.textContent = '';
   titleEl.innerHTML = rich(state.title);
@@ -721,7 +675,6 @@ function render() {
   const kidSet = new Set();
   state.rows.forEach((r, i) => { if (state.rows[i + 1] && state.rows[i + 1].level > r.level) kidSet.add(r.id); });
   olEl.innerHTML = rows.map((r, i) => rowHTML(r, i, rows, kidSet.has(r.id))).join('');
-  fixGuides();
   barEl.dataset.editing = state.editing ? '1' : '0';
   refreshUI();
 }
@@ -733,7 +686,6 @@ function renderRow(id) {
   el.innerHTML = rich(node);
   const ln = el.closest('.ln');
   if (ln) ln.classList.toggle('done', !!node.done);
-  fixGuides();
   refreshUI();
 }
 
