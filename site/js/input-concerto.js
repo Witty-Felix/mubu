@@ -34,6 +34,7 @@ const DEFAULTS = {
   kbMin: 120,         // 小于这个数不算键盘（地址栏残差）
   imeGuardMs: 120,    // IME 确认候选后浏览器的回车突入窗口
   settleStableMs: 240,// 键盘静止多久算落定
+  settleMinMs: 100,   // 至少等多久，避免地址栏残差造成闪烁
   settleMaxMs: 1200,  // 最多等键盘多久
 };
 
@@ -42,7 +43,6 @@ export function createInputConcerto(opts = {}) {
   let state = CONCERTO.IDLE;
   let stateBeforeComposing = CONCERTO.ACTIVE;  // composition-end 回到这里
   let lastComposedAt = 0;
-  let settleStartedAt = 0;
   const listeners = new Map();  // event → Set<fn>
 
   function emit(event) {
@@ -63,16 +63,19 @@ export function createInputConcerto(opts = {}) {
 
   return {
     state: () => state,
-    lastComposedAt: () => lastComposedAt,
-    isImeGuard: () => Date.now() - lastComposedAt < cfg.imeGuardMs,
-    isSettledTooLong: () => state === CONCERTO.SETTLING && (Date.now() - settleStartedAt > cfg.settleMaxMs),
+    keyboardFloor: () => cfg.kbMin,
+    settlingDecision({ value, stable, waited }) {
+      if (state !== CONCERTO.SETTLING) return 'ignore';
+      const settled = value > 0 ? stable >= 2 : waited >= cfg.settleStableMs;
+      if ((waited >= cfg.settleMinMs && settled) || waited > cfg.settleMaxMs) return 'activate';
+      return 'wait';
+    },
 
     /** 事件入口 */
     handle(event) {
       switch (event.type) {
         case 'focus':
           if (state === CONCERTO.IDLE) {
-            settleStartedAt = Date.now();
             transition(CONCERTO.SETTLING);
           }
           return;
@@ -98,7 +101,6 @@ export function createInputConcerto(opts = {}) {
           return;
         case 'reset':
           lastComposedAt = 0;
-          settleStartedAt = 0;
           transition(CONCERTO.IDLE);
           return;
         default:

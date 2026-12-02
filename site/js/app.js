@@ -1089,7 +1089,7 @@ async function boot() {
     me = await cloud.me();
   } catch {
     session.user = { id: store.getOwner() || 'local', email: '离线模式' };
-    store.setStatus(store.hasConflict() ? 'conflict' : 'offline');
+    sync.markOffline();
     startApp();
     return;
   }

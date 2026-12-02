@@ -1,7 +1,9 @@
 import { buildSeed } from './seed.js';
 import { mkOutline, nid } from './model.js';
+import { createWorkspaceRepository, WORKSPACE_CACHE_KEY } from './workspace-repository.js';
+import { syncStatus } from './sync-status.js';
 
-const KEY = 'mubu.site.v1';
+const KEY = WORKSPACE_CACHE_KEY;
 
 export const state = {
   ws: '',
@@ -161,134 +163,35 @@ export function toggleExpanded(id) {
 }
 
 /* ---------- 持久化 ---------- */
-let timer = null;
-let status = 'idle';
-let statusListener = null;
-let flushHook = null;
-let owner = null;
-let frozen = false;
-let pendingSend = false;
-let baseRev = null;
-let generation = 0;
-let conflict = false;
-
-export const getStatus = () => status;
-export const getBaseRev = () => baseRev;
-export const getGeneration = () => generation;
-export const getOwner = () => owner;
-export const hasPending = () => pendingSend;
-export const hasConflict = () => conflict;
-
-export function onSaveStatus(fn) { statusListener = fn; }
-export function onFlush(fn) { flushHook = fn; }
-
-export function setStatus(next) {
-  if (next === status) return;
-  status = next;
-  statusListener?.(status);
-}
-
 export function workspaceDoc() {
   const { ws, nodes, roots, recent, prefs } = state;
   return { v: 1, ws, nodes, roots, recent, prefs };
 }
 
-function serialize() {
-  return { ...workspaceDoc(), owner, savedAt: Date.now(), pending: pendingSend, baseRev, conflict };
-}
+/** 同步器使用的窄接口；文档编辑函数不暴露给仓库调用方。 */
+export const workspace = createWorkspaceRepository({
+  key: KEY,
+  readDoc: workspaceDoc,
+  applyDoc,
+  seed: buildSeed,
+});
 
-function draftKey(id) { return `${KEY}.draft.${id}`; }
+export const getStatus = () => syncStatus.get();
+export const getBaseRev = () => workspace.getBaseRev();
+export const getGeneration = () => workspace.getGeneration();
+export const getOwner = () => workspace.getOwner();
+export const hasPending = () => workspace.hasPending();
+export const hasConflict = () => workspace.hasConflict();
 
-function writeCache(key = KEY) {
-  try {
-    localStorage.setItem(key, JSON.stringify(serialize()));
-    return true;
-  } catch (err) {
-    console.warn('本地缓存写入失败', err);
-    return false;
-  }
-}
-
-function readCache(key) {
-  try {
-    const data = JSON.parse(localStorage.getItem(key));
-    if (data?.v === 1 && data.nodes) return data;
-  } catch (err) {
-    console.warn('本地缓存读取失败', err);
-  }
-  return null;
-}
-
-export function save() {
-  if (frozen) return;
-  generation += 1;
-  pendingSend = true;
-  if (!conflict && status !== 'offline') setStatus('saving');
-  clearTimeout(timer);
-  timer = setTimeout(flush, 320);
-}
-
-export function flush() {
-  clearTimeout(timer);
-  timer = null;
-  if (frozen || !pendingSend) return;
-  writeCache();
-  flushHook?.();
-}
-
-function useCache(data) {
-  clearTimeout(timer);
-  timer = null;
-  generation += 1;
-  owner = data?.owner || null;
-  pendingSend = !!data?.pending;
-  baseRev = Number.isInteger(data?.baseRev) && data.baseRev >= 0 ? data.baseRev : null;
-  conflict = pendingSend && !!data?.conflict;
-  applyDoc(data || buildSeed());
-}
-
-export function load() {
-  frozen = false;
-  useCache(readCache(KEY));
-}
-
-export function useAccount(id) {
-  if (id === owner) return;
-  if (owner && pendingSend) writeCache(draftKey(owner));
-  const parked = readCache(draftKey(id));
-  if (parked || owner) useCache(parked);
-  owner = id;
-}
-
-export function adoptWorkspace(doc, rev, pending = false) {
-  clearTimeout(timer);
-  timer = null;
-  generation += 1;
-  applyDoc(doc);
-  baseRev = rev;
-  pendingSend = pending;
-  conflict = false;
-  if (writeCache() && owner) {
-    try { localStorage.removeItem(draftKey(owner)); } catch {}
-  }
-  setStatus(pending ? 'saving' : 'saved');
-}
-
-export function confirmPush(rev, submittedGeneration) {
-  baseRev = rev;
-  pendingSend = generation !== submittedGeneration;
-  if (writeCache() && owner) {
-    try { localStorage.removeItem(draftKey(owner)); } catch {}
-  }
-  setStatus(pendingSend ? 'saving' : 'saved');
-}
-
-export function retainConflict() {
-  pendingSend = true;
-  conflict = true;
-  writeCache();
-  setStatus('conflict');
-}
+export function onSaveStatus(fn) { return workspace.onSaveStatus(fn); }
+export function onFlush(fn) { workspace.onFlush(fn); }
+export const load = () => workspace.load();
+export const useAccount = id => workspace.useAccount(id);
+export const save = () => workspace.save();
+export const flush = () => workspace.flush();
+export const adoptWorkspace = (...args) => workspace.adoptWorkspace(...args);
+export const confirmPush = (...args) => workspace.confirmPush(...args);
+export const retainConflict = () => workspace.retainConflict();
 
 /** 用一份完整文档替换当前状态（来自服务器或缓存） */
 export function applyDoc(doc) {
@@ -306,14 +209,7 @@ export function applyDoc(doc) {
   };
 }
 
-export function clearCache() {
-  frozen = true;
-  clearTimeout(timer);
-  if (pendingSend && !writeCache(owner ? draftKey(owner) : KEY)) return;
-  if (pendingSend && !owner) return;
-  try { localStorage.removeItem(KEY); } catch {}
-  owner = null;
-}
+export const clearCache = () => workspace.clearCache();
 
 /* ---------- 展示用 ---------- */
 export function relTime(ts) {

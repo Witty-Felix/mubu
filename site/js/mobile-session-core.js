@@ -8,9 +8,7 @@
      { kind: 'paint-row', id }                只重绘一行
      { kind: 'touch' }                        标脏触发 save
      { kind: 'title', name }                  同步 document.title
-     { kind: 'update-ui', patch }             改 ui.m* 字段
-     { kind: 'exec', command, value }         document.execCommand（标题里的 insertText）
-     { kind: 'clipboard-choice', text }       弹粘贴选择面板
+    { kind: 'update-ui', patch }             改 ui.m* 字段
 */
 
 import * as model from './model.js';
@@ -18,7 +16,6 @@ import {
   TOGGLE_KEYS, inlineFormatValue, applyInlineFormat, splitRichText, updateRichText,
 } from './rich-text.js';
 
-const IME_GUARD_MS = 120;
 const HISTORY_LIMIT = 30;
 const GROUP_TIMEOUT_MS = 850;
 
@@ -26,10 +23,7 @@ const GROUP_TIMEOUT_MS = 850;
 export function createSessionState() {
   return {
     histories: new Map(),          // docId -> { undo, redo, group }
-    composing: false,
     compositionLineId: null,       // compositionstart 时所在行，用于 end 时确认仍在同一行
-    lastComposedAt: 0,
-    cachedSelection: null,         // 失焦后找回选区
     pasteText: null,               // 待粘贴的原文，等用户在面板里选
   };
 }
@@ -107,28 +101,18 @@ function caretOf(focus, fallback) {
 export function dispatch(state, doc, focus, action) {
   if (action.type === 'reset') {
     state.histories = new Map();
-    state.composing = false;
     state.compositionLineId = null;
-    state.lastComposedAt = 0;
-    state.cachedSelection = null;
     state.pasteText = null;
     return fx();
   }
 
-  if (action.type === 'is-ime-guard') {
-    return { effects: [], guarded: state.composing || (Date.now() - state.lastComposedAt < IME_GUARD_MS) };
-  }
-
   if (action.type === 'composition-start') {
-    state.composing = true;
     state.compositionLineId = focus.id;
     if (doc) record(state, doc, focus);
     return fx();
   }
 
   if (action.type === 'composition-end') {
-    state.composing = false;
-    state.lastComposedAt = Date.now();
     const sameLine = state.compositionLineId === focus.id;
     state.compositionLineId = null;
     return { effects: [], flushInput: sameLine };
@@ -159,7 +143,6 @@ export function dispatch(state, doc, focus, action) {
       const entry = activeEntry(doc, focus);
       if (!entry) return fx();
       updateRichText(entry.node, String(action.text ?? ''));
-      state.cachedSelection = focus.selection;
       return fx(touch());
     }
 
@@ -245,7 +228,7 @@ export function dispatch(state, doc, focus, action) {
       if (!entry) return fx();
       record(state, doc, focus);
       model.setTopicStyle(entry.node, action.value);
-      return fx(touch(), render());
+      return fx(touch(), focusFx(entry.node.id, focus.selection?.start ?? 0, focus.selection?.end ?? 0), render());
     }
 
     case 'apply-line-fmt': {
@@ -272,7 +255,7 @@ export function dispatch(state, doc, focus, action) {
       } else {
         model.setTopicFormat(node, key, value);
       }
-      return fx(touch(), paintRow(node.id), focusFx(node.id, caret));
+      return fx(touch(), paintRow(node.id), focusFx(node.id, hasSelection ? range.start : caret, hasSelection ? range.end : caret));
     }
 
     case 'move': {
@@ -311,7 +294,6 @@ export function dispatch(state, doc, focus, action) {
       const previous = h[dir].pop();
       doc.name = previous.name;
       doc.outline = previous.rows;
-      state.cachedSelection = previous.selection;
       return fx(
         touch(),
         updateUi({ mLine: previous.id }),

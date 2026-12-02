@@ -86,3 +86,17 @@ test('reset 清空一切', () => {
   assert.equal(c.state(), CONCERTO.IDLE);
   assert.equal(c.shouldBlock('enter'), false);
 });
+
+test('settlingDecision 统一等待与激活阈值', () => {
+  const c = createInputConcerto();
+  c.handle({ type: 'focus' });
+  assert.equal(c.settlingDecision({ value: 320, stable: 1, waited: 120 }), 'wait');
+  assert.equal(c.settlingDecision({ value: 320, stable: 2, waited: 120 }), 'activate');
+  assert.equal(c.settlingDecision({ value: 0, stable: 0, waited: 300 }), 'activate');
+  assert.equal(c.settlingDecision({ value: 0, stable: 0, waited: 1300 }), 'activate');
+});
+
+test('keyboardFloor 由协奏器提供唯一阈值', () => {
+  const c = createInputConcerto({ kbMin: 160 });
+  assert.equal(c.keyboardFloor(), 160);
+});

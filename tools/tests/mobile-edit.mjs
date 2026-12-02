@@ -322,6 +322,18 @@ check('加粗只作用于选区', /<span style="font-weight:700;">.{1,4}<\/span>
 check('选区内容未变', await ev(`getSelection().toString()`), picked);
 check('工具栏回显加粗状态', await ev(`document.querySelector('[data-act="m-fmt"][data-f="bold"]').classList.contains('on')`), true);
 
+/* 6a. 样式 effect 真实穿过 dispatch → run：整篇 render 后焦点与面板都要保留 */
+await click('[data-act="m-style"]');
+await sleep(150);
+await click('[data-act="m-select-style"][data-v="2"]');
+await sleep(250);
+check('样式 effect 经 dispatch→run 后面板保持', await ev(`!!document.querySelector('.mi-doc-panel [data-act="m-select-style"]')`), true);
+check('样式 effect 经 dispatch→run 后正文焦点保留', await ev(`document.activeElement?.matches('.mi-ol .tx')`), true);
+await click('[data-act="m-select-style"][data-v="3"]');
+await sleep(250);
+await click('[data-act="m-panel-close"]');
+await sleep(150);
+
 /* 6b. 高亮只盖字，不盖行 */
 await select(0, 0, 4);
 await sleep(100);

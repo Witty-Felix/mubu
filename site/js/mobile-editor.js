@@ -5,7 +5,7 @@
      - 监听 12 类 DOM 事件
      - 从 DOM 读出当前焦点与选区
      - 把动作丢给 dispatch()
-     - 执行返回的 effects（focus/render/paint-row/touch/update-ui/title/clipboard-choice）
+     - 执行返回的 effects（focus/render/paint-row/touch/update-ui/title）
    键盘高度、工具栏浮起、IME 时序仍在本层——它们是 DOM 现象，纯内核不关心。 */
 
 import * as model from './model.js';
@@ -17,7 +17,6 @@ import {
   renderRichText,
 } from './rich-text.js';
 import { createSessionState, dispatch, makeFocus, historyFlags } from './mobile-session-core.js';
-import { createSelectionGuardian } from './selection-guardian.js';
 import { resetMobileUi } from './store.js';
 import { createInputConcerto, CONCERTO } from './input-concerto.js';
 
@@ -25,7 +24,6 @@ const lineSelector = '.mi-ol .tx';
 const editorSelector = '.mi-title, .mi-ol .tx, .mi-ol .tx-desc';
 /* 顶栏 / 工具栏 / 面板里的控件：点它们不算「离开正文」 */
 const chromeSelector = '.mi-bar, .mi-toolbar, .mi-doc-panel';
-const kbMin = 120;
 const toolbarHeight = 46;
 const virtualKb = navigator.virtualKeyboard;
 if (virtualKb) virtualKb.overlaysContent = true;
@@ -50,7 +48,6 @@ function matchingTopics(outline, title, query) {
 
 export function createMobileEditor({ root, ui, current, render, touch, toast }) {
   const session = createSessionState();
-  const guardian = createSelectionGuardian();
   const concerto = createInputConcerto();
 
   let pending = null;            // 跨 render 的待回填选区
@@ -119,7 +116,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     document.documentElement.style.setProperty('--mi-kb-js', `${kb}px`);
   }
 
-  const kbValue = () => (measureKb() < kbMin ? 0 : measureKb());
+  const kbValue = () => (measureKb() < concerto.keyboardFloor() ? 0 : measureKb());
 
   function animateScroll(to, duration = 340) {
     cancelAnimationFrame(scrollFrame);
@@ -199,8 +196,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
       if (value === last) stable++;
       else { stable = 0; last = value; }
       const waited = performance.now() - t0;
-      const settled = value > 0 ? stable >= 2 : waited >= 240;
-      if ((waited >= 100 && settled) || waited > 1200) {
+      if (concerto.settlingDecision({ value, stable, waited }) === 'activate') {
         concerto.handle({ type: 'kb-stable' });
         return;
       }
@@ -219,7 +215,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     if (!focused?.matches?.(editorSelector)) { hideToolbar(); return; }
     const next = kbValue();
     /* 安卓按返回键收键盘时输入框不会失焦：键盘没了工具栏就必须跟着收 */
-    if (next === 0 && kb >= kbMin) {
+    if (next === 0 && kb >= concerto.keyboardFloor()) {
       focused.blur?.();
       concerto.handle({ type: 'kb-zero' });
       return;
@@ -253,7 +249,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     return true;
   }
 
-  function run(effects) {
+  function run({ effects }) {
     const doc = current();
     let needsRender = false;
     let pendingFocus = null;
@@ -282,14 +278,6 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
           break;
         case 'focus':
           pendingFocus = { id: eff.id, start: eff.start, end: eff.end };
-          break;
-        case 'exec':
-          document.execCommand(eff.command, false, eff.value);
-          break;
-        case 'clipboard-choice':
-          session.pasteText = eff.text;
-          ui.mPanel = 'paste';
-          needsRender = true;
           break;
         default:
           break;
@@ -515,7 +503,6 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     resetMobileUi();           // 一行替代 5 行枚举
     pending = null;
     cachedSelection = null;
-    guardian.release();
     concerto.handle({ type: 'reset' });
     dispatch(session, null, makeFocus(), { type: 'reset' });
   }
@@ -525,7 +512,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     const act = button.dataset.act;
     const focused = focusId();
     if (focused) ui.mLine = focused === 'title' ? null : focused;
-    if (concerto.state() === CONCERTO.COMPOSING && (act.startsWith('m-') || act === 'fold' || act === 'toggle-done')) return true;
+    if (concerto.shouldBlock('tap')) return true;
 
     const doc = current();
     const focus = snapshotFocus();
@@ -677,7 +664,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
 
   function beforeInput(e) {
     if (!body() || !e.target.matches?.(editorSelector)) return;
-    if (concerto.state() === CONCERTO.COMPOSING || e.isComposing || concerto.isImeGuard()) return;
+    if (e.isComposing || concerto.shouldBlock('beforeinput')) return;
     if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') {
       e.preventDefault();
       run(dispatch(session, current(), snapshotFocus(), { type: e.inputType === 'historyUndo' ? 'undo' : 'redo' }));
@@ -705,7 +692,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
       return true;
     }
     if (!element.matches?.(editorSelector)) return false;
-    if (concerto.state() === CONCERTO.COMPOSING || e.isComposing) return true;
+    if (e.isComposing || concerto.shouldBlock('input')) return true;
     const doc = current();
     if (!doc) return true;
     const text = readText(element);
@@ -729,8 +716,8 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
 
   function keydown(e) {
     if (!body()) return false;
-    if (e.isComposing || e.keyCode === 229 || concerto.state() === CONCERTO.COMPOSING) return true;
-    if (e.key === 'Enter' && concerto.isImeGuard()) { e.preventDefault(); return true; }
+    if (e.isComposing || e.keyCode === 229 || concerto.shouldBlock('keydown')) return true;
+    if (e.key === 'Enter' && concerto.shouldBlock('enter')) { e.preventDefault(); return true; }
     const key = e.key.toLowerCase();
     if (e.target.id === 'mDocFind') {
       if (key === 'enter') { e.preventDefault(); updateFind(ui.mFind?.query, e.shiftKey ? -1 : 1); }
@@ -773,7 +760,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
   }
 
   function paste(e) {
-    if (!body() || !e.target.matches?.(editorSelector) || concerto.state() === CONCERTO.COMPOSING) return;
+    if (!body() || !e.target.matches?.(editorSelector) || concerto.shouldBlock('paste')) return;
     const text = e.clipboardData?.getData('text/plain');
     if (text == null) return;
     e.preventDefault();

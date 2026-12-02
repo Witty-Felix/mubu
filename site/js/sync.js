@@ -4,18 +4,23 @@
      - 409 时比对内容：内容一致采纳云端，否则进 CONFLICT
      - 加载期间检测到本地冲突草稿直接进 CONFLICT（保留 draft）
      - 老缓存 baseRev=null 用当前 rev 补传，不算冲突（commit 04cad9c 的修复）
-   这个模块对外只暴露 4 个函数：pull / schedule / recover / active。
+   同步入口为 pull / schedule / recover；whenIdle 用于等待已启动的加载与传输结束。
    所有"我现在能不能 push"的推断都在状态机里，不再散落在 push/load/recover 里。 */
 
-import * as store from './store.js';
+import { workspace as defaultWorkspace } from './store.js';
 import { nid } from './model.js';
 import { createSyncMachine, STATE, ACTION } from './sync-machine.js';
+import { syncStatus } from './sync-status.js';
 
-export function createSync(cloud, { currentUser, onExpired }) {
+export function createSync(cloud, { currentUser, onExpired, workspace = defaultWorkspace }) {
   let account = null;
   let loading = null;
   let timer = null;
+  let pushing = null;
+  const inFlight = new Set();
   const machine = createSyncMachine();
+  machine.onChange((next) => syncStatus.setLifecycle(next));
+  syncStatus.setLifecycle(machine.state());
 
   const isCurrent = (user) => !!user && account === user && currentUser() === user;
 
@@ -23,34 +28,43 @@ export function createSync(cloud, { currentUser, onExpired }) {
     if (err.status === 401) {
       onExpired();
       machine.send(ACTION.LOGOUT);
-    } else if (!store.hasConflict()) {
+    } else if (!workspace.hasConflict()) {
       machine.send(ACTION.LOAD_FAIL);
-      store.setStatus('offline');
     }
   }
 
   function schedule() {
     if (machine.state() !== STATE.READY) return;
-    if (!isCurrent(account) || !store.hasPending() || store.hasConflict()) return;
+    if (!isCurrent(account) || !workspace.hasPending() || workspace.hasConflict()) return;
     clearTimeout(timer);
     timer = setTimeout(push, 900);
   }
 
-  async function push() {
+  function push() {
+    if (pushing) return pushing;
+    const promise = pushOnce().finally(() => {
+      inFlight.delete(promise);
+      if (pushing === promise) pushing = null;
+    });
+    pushing = promise;
+    inFlight.add(promise);
+    return promise;
+  }
+
+  async function pushOnce() {
     clearTimeout(timer);
     timer = null;
     const user = account;
     if (machine.state() !== STATE.READY) return;
-    if (!isCurrent(user) || !store.hasPending() || store.hasConflict()) return;
-    if (store.getBaseRev() === null) return;
+    if (!isCurrent(user) || !workspace.hasPending() || workspace.hasConflict()) return;
+    if (workspace.getBaseRev() === null) return;
 
     machine.send(ACTION.PUSH);
-    store.setStatus('saving');
-    const generation = store.getGeneration();
+    const generation = workspace.getGeneration();
     try {
-      const result = await cloud.put(store.workspaceDoc(), store.getBaseRev());
+      const result = await cloud.put(workspace.workspaceDoc(), workspace.getBaseRev());
       if (isCurrent(user)) {
-        store.confirmPush(result.rev, generation);
+        workspace.confirmPush(result.rev, generation);
         machine.send(ACTION.PUSH_OK);
       }
     } catch (err) {
@@ -58,13 +72,13 @@ export function createSync(cloud, { currentUser, onExpired }) {
       if (err.status === 409) {
         // 只是「打开过」也会把 updatedAt 推上去。内容一致就别拿它当冲突打扰用户。
         const remote = await cloud.state().catch(() => null);
-        if (isCurrent(user) && remote && workspaceContent(store.workspaceDoc()) === workspaceContent(remote.doc)) {
-          store.adoptWorkspace(remote.doc, remote.rev);
+        if (isCurrent(user) && remote && workspaceContent(workspace.workspaceDoc()) === workspaceContent(remote.doc)) {
+          workspace.adoptWorkspace(remote.doc, remote.rev);
           machine.send(ACTION.PUSH_OK);
           return;
         }
         if (isCurrent(user)) {
-          store.retainConflict();
+          workspace.retainConflict();
           machine.send(ACTION.PUSH_CONFLICT);
         }
       } else {
@@ -72,26 +86,29 @@ export function createSync(cloud, { currentUser, onExpired }) {
         failed(err);
       }
     } finally {
-      if (generation !== store.getGeneration()) schedule();
+      if (generation !== workspace.getGeneration()) schedule();
     }
   }
 
   function pull(user) {
     if (loading && user && loading.user === user) return loading.promise;
     const promise = load(user).finally(() => {
+      inFlight.delete(promise);
       if (loading?.promise === promise) loading = null;
     });
+    inFlight.add(promise);
     loading = { user, promise };
     return promise;
   }
 
   async function load(user) {
     clearTimeout(timer);
+    if (pushing) await pushing;
+    clearTimeout(timer);
     account = user;
     machine.send(ACTION.LOAD);
-    store.useAccount(user.id);
-    if (store.hasConflict()) {
-      store.setStatus('conflict');
+    workspace.useAccount(user.id);
+    if (workspace.hasConflict()) {
       machine.send(ACTION.PUSH_CONFLICT);
     }
 
@@ -104,32 +121,32 @@ export function createSync(cloud, { currentUser, onExpired }) {
     }
     if (!isCurrent(user)) return;
 
-    if (store.hasPending()) {
-      const base = store.getBaseRev();
-      if (store.hasConflict()) {
-        store.retainConflict();
+    if (workspace.hasPending()) {
+      const base = workspace.getBaseRev();
+      if (workspace.hasConflict()) {
+        workspace.retainConflict();
         machine.send(ACTION.PUSH_CONFLICT);  // 从 LOADING 进 CONFLICT
         return;
       }
       if (base !== null && base !== remote.rev) {
         // 基线落后但内容一致（多半只是「打开过」推了新时间戳）：直接采纳云端，别报冲突
-        if (workspaceContent(store.workspaceDoc()) === workspaceContent(remote.doc)) {
-          store.adoptWorkspace(remote.doc, remote.rev);
+        if (workspaceContent(workspace.workspaceDoc()) === workspaceContent(remote.doc)) {
+          workspace.adoptWorkspace(remote.doc, remote.rev);
           machine.send(ACTION.LOAD_OK);
           return;
         }
-        store.retainConflict();
+        workspace.retainConflict();
         machine.send(ACTION.PUSH_CONFLICT);
         return;
       }
-      if (base === null) store.adoptWorkspace(store.workspaceDoc(), remote.rev, true);
+      if (base === null) workspace.adoptWorkspace(workspace.workspaceDoc(), remote.rev, true);
       machine.send(ACTION.LOAD_OK);
       await push();
     } else if (remote.rev > 0) {
-      store.adoptWorkspace(remote.doc, remote.rev);
+      workspace.adoptWorkspace(remote.doc, remote.rev);
       machine.send(ACTION.LOAD_OK);
     } else {
-      store.adoptWorkspace(store.workspaceDoc(), 0, true);
+      workspace.adoptWorkspace(workspace.workspaceDoc(), 0, true);
       machine.send(ACTION.LOAD_OK);
       await push();
     }
@@ -148,8 +165,8 @@ export function createSync(cloud, { currentUser, onExpired }) {
     if (!isCurrent(user) || machine.state() !== STATE.CONFLICT) return null;
 
     // 请求期间仍可编辑，合并时取最新的本机草稿。
-    const { doc, count, firstId } = recoverCopies(store.workspaceDoc(), remote.doc);
-    store.adoptWorkspace(doc, remote.rev, count > 0);
+    const { doc, count, firstId } = recoverCopies(workspace.workspaceDoc(), remote.doc);
+    workspace.adoptWorkspace(doc, remote.rev, count > 0);
     machine.send(ACTION.RECOVERED);
     if (count > 0) void push();
     return { count, firstId };
@@ -157,8 +174,13 @@ export function createSync(cloud, { currentUser, onExpired }) {
 
   return {
     pull, schedule, recover,
+    markOffline: () => machine.send(ACTION.LOAD_FAIL),
     active: () => isCurrent(account),
     ready: () => machine.state() === STATE.READY && isCurrent(account),
+    /** 等待已启动的加载/传输结束，供调用方与测试确定完成时机。 */
+    async whenIdle() {
+      while (inFlight.size) await Promise.allSettled([...inFlight]);
+    },
     /** 调试/测试用 */
     _machine: machine,
   };
@@ -188,8 +210,8 @@ function workspaceContent(doc) {
 }
 
 export function recoverCopies(local, remote) {
-  const workspace = remote || { v: 1, ws: '我的知识库', nodes: {}, roots: [], recent: [], prefs: {} };
-  const nodes = { ...workspace.nodes };
+  const source = remote || { v: 1, ws: '我的知识库', nodes: {}, roots: [], recent: [], prefs: {} };
+  const nodes = { ...source.nodes };
   const ids = [];
   const ts = Date.now();
   for (const draft of Object.values(local.nodes)) {
@@ -201,7 +223,7 @@ export function recoverCopies(local, remote) {
     nodes[id] = { ...draft, id, parent: null, name: `${draft.name || '无标题'}（本机草稿）`, createdAt: ts, updatedAt: ts };
     ids.push(id);
   }
-  const roots = workspace.roots?.length ? workspace.roots : Object.values(workspace.nodes).filter(node => !node.parent).map(node => node.id);
-  const doc = { ...workspace, nodes, roots: [...roots, ...ids] };
+  const roots = source.roots?.length ? source.roots : Object.values(source.nodes).filter(node => !node.parent).map(node => node.id);
+  const doc = { ...source, nodes, roots: [...roots, ...ids] };
   return { doc, count: ids.length, firstId: ids[0] };
 }

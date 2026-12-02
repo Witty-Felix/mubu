@@ -179,9 +179,9 @@ test('reset：清空 session', () => {
   const id = doc.outline[0].id;
   dispatch(s, doc, makeFocus({ id }), { type: 'composition-start' });
   dispatch(s, doc, makeFocus({ id }), { type: 'record' });
-  assert.equal(s.composing, true);
+  assert.equal(s.compositionLineId, id);
   dispatch(s, null, makeFocus(), { type: 'reset' });
-  assert.equal(s.composing, false);
+  assert.equal(s.compositionLineId, null);
   assert.equal(s.pasteText, null);
   assert.equal(s.histories.size, 0);
 });

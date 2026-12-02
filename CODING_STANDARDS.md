@@ -14,6 +14,8 @@
 - 写操作一律先改内存、再 `touch()`（会触发保存），不要手动拼 `save()` 调用。
 - 任何「用服务器覆盖本地」的地方，先判断本地有没有未送出的改动，宁可多传一次也不静默丢编辑。
 - 乐观锁冲突（409）不自动合并，也不要用云端覆盖本机：本机草稿留在 `store`，由用户显式「导出 / 恢复为独立副本」处理。自动覆盖会让「另一台设备改过」直接变成丢数据。
+- 同步展示状态只由 `sync-status` 从 lifecycle 与 pending/conflict 派生；`store / sync / app` 不直接写展示状态。
+- `pending / baseRev / conflict / generation / owner` 的不变式只由 `sync-metadata` 修改；测试通过 workspace repository 的可观察结果验证，不手拼缓存格式。
 
 ## 移动端
 
@@ -24,6 +26,7 @@
 - `ui.mLine` 存的是**主题 id**，不是数组下标；结构一变下标就错位。程序化聚焦不一定会发 `focusin`，取当前行要以 `document.activeElement` 为准。
 - 结构类改动（拆分、缩进、删除、重排、折叠）必须走 `record()` 快照，撤销才能连子树一起回退；浏览器原生撤销只管文本。
 - 中文输入法组词期间（`composing` / `keyCode 229`）不许处理回车与快捷键，否则候选词确认会多建一条主题。
+- IME 守卫与键盘 settling 策略只由 `input-concerto` 决策；`mobile-editor` 只提供 DOM/键盘事实并执行效果，`mobile-session-core` 只保留跨行 composition 与文档动作。
 - 富文本存 `node.rich`（UTF-16 范围 + 格式），`node.text` 始终是纯文本：搜索、导图、导出都读它。
 
 ## 文案

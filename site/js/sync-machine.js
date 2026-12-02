@@ -33,6 +33,7 @@ export const ACTION = {
 const TABLE = {
   [STATE.IDLE]: {
     [ACTION.LOAD]: STATE.LOADING,
+    [ACTION.LOAD_FAIL]: STATE.OFFLINE,
   },
   [STATE.LOADING]: {
     [ACTION.LOAD_OK]: STATE.READY,
@@ -47,6 +48,7 @@ const TABLE = {
     [ACTION.LOGOUT]: STATE.IDLE,
   },
   [STATE.PUSHING]: {
+    [ACTION.LOAD]: STATE.LOADING,
     [ACTION.PUSH_OK]: STATE.READY,
     [ACTION.PUSH_CONFLICT]: STATE.CONFLICT,
     [ACTION.PUSH_FAIL]: STATE.OFFLINE,
@@ -82,16 +84,4 @@ export function createSyncMachine(initial = STATE.IDLE) {
     /** 测试用：直接跳到某状态 */
     force(state) { current = state; },
   };
-}
-
-/** 导出给 store 的友好标签：状态机状态 → 用户能看懂的状态条文案 */
-export function statusLabel(state) {
-  switch (state) {
-    case STATE.READY: return 'saved';
-    case STATE.PUSHING: return 'saving';
-    case STATE.CONFLICT: return 'conflict';
-    case STATE.OFFLINE: return 'offline';
-    case STATE.LOADING: return 'saving';
-    default: return 'idle';
-  }
 }

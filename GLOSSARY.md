@@ -18,3 +18,5 @@
 | 富文本 / rich | 行内格式范围 `[{start,end,fmt}]`，偏移按 `text` 的 UTF-16 计；整行格式仍走 `node.fmt / color / mark / style`。 |
 | 草稿冲突 / conflict | 服务器 rev 与本地基线不一致（409）。本机草稿保留，可导出 JSON 或恢复成独立文档副本，不自动覆盖。 |
 | 草稿副本 | 冲突恢复时把本机改动另存为「××（本机草稿）」新文档，云端原文档不动。 |
+| 同步元数据 / sync metadata | `pending / baseRev / conflict / generation / owner` 的持久化事实与不变式，由 `sync-metadata` 集中持有。 |
+| 同步状态 / sync status | 由同步生命周期与 `pending / conflict` 派生的展示状态；两壳共享同一投影。 |
