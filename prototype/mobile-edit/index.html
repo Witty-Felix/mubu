@@ -685,22 +685,27 @@ function fixGuides() {
   rows.forEach((ln, i) => {
     const lv = +ln.dataset.lv;
     const next = rows[i + 1];
-    if (!lv || !next) return;
-    const nlv = +next.dataset.lv;
+    if (!lv) return;
+    const nlv = next ? +next.dataset.lv : -1;
     const box = ln.getBoundingClientRect();
     const marks = [...ln.querySelectorAll('.gd i')];
     marks.filter((el) => el.hasAttribute('data-last')).forEach((el) => {
       const k = marks.indexOf(el);
-      if (nlv !== k) return;
-      let parent = null;
-      for (let j = i; j >= 0; j--) {
-        if (+rows[j].dataset.lv === k) { parent = rows[j]; break; }
+      if (nlv === k) {
+        let parent = null;
+        for (let j = i; j >= 0; j--) {
+          if (+rows[j].dataset.lv === k) { parent = rows[j]; break; }
+        }
+        if (!parent) return;
+        const gap = parent.getBoundingClientRect().bottom - dotCenter(parent);
+        const end = dotCenter(next) - gap;
+        const height = Math.round(end - box.top);
+        if (height > 0) el.style.height = height + 'px';
+      } else if (nlv < k) {
+        /* 子树到此结束（下一行跳回更浅层级，或已是末行）：线画满整行，
+           与官方一致——半截线悬在圆点中间，下面会空出一大截 */
+        el.style.height = '100%';
       }
-      if (!parent) return;
-      const gap = parent.getBoundingClientRect().bottom - dotCenter(parent);
-      const end = dotCenter(next) - gap;
-      const height = Math.round(end - box.top);
-      if (height > 0) el.style.height = height + 'px';
     });
   });
 }

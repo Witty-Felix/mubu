@@ -1,6 +1,12 @@
 /* 移动端外壳：白底 + 白卡；强调色只用在「从模板创建」一处
    结构：顶栏 tabs → 双列卡片 → 悬浮胶囊 dock */
 
+/* 键盘高度：支持虚拟键盘 API 的浏览器直接用官方遮挡高度，
+   量不准的厂商浏览器（innerHeight−vv.height 会把底部手势条算进键盘）
+   落到 JS 实测的 --mi-kb-js。定义在 :root，正文区、工具栏、面板、
+   离线提示条共用同一份高度。 */
+:root{--mi-kb:env(keyboard-inset-height, var(--mi-kb-js, 0px));}
+
 .mi{
   --m-ink:#111216;--m-ink2:#54555E;--m-ink3:#9B9CA4;--m-ink4:#C4C5CD;
   --m-line:#ECECF0;--m-card:#fff;--m-accent:#5B54E8;--m-r:16px;
@@ -208,7 +214,6 @@
 }
 .mi-row button:active{background:#F3F3F7;}
 .mi-row button.on,.mi-row button[aria-pressed="true"]{background:#17181D;color:#fff;}
-.mi-row .sep{width:1px;height:16px;background:#ECECF0;margin:0 5px;flex:0 0 auto;}
 .mi-row .bd{font-weight:800;font-family:Georgia,"Times New Roman",serif;}
 .mi-row .it{font-style:italic;font-family:Georgia,"Times New Roman",serif;font-weight:600;}
 .mi-row .un{text-decoration:underline;text-underline-offset:2px;}

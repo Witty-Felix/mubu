@@ -234,11 +234,9 @@ function docScreen(route) {
             ${formatButton('italic', 'it', '斜体', 'I')}
             ${formatButton('underline', 'un', '下划线', 'U')}
             ${formatButton('strike', 'st', '删除线', 'S')}
-            <span class="sep"></span>
             ${panelButton('m-mark', 'mark', 'hl', '高亮颜色', '<i></i>')}
             ${panelButton('m-color', 'color', 'co', '文字颜色', 'A')}
             ${panelButton('m-style', 'style', '', '文字样式', 'H')}
-            <span class="sep"></span>
             ${panelButton('m-add-topic', 'add', '', '新建同级主题', mPlus)}
             <button data-act="m-todo" aria-label="待办" aria-pressed="${!!active?.todo}"${disabled(!active)}>${checkCircle}</button>
             ${panelButton('m-node-tools', 'node', '', '主题更多操作', mMoreS)}

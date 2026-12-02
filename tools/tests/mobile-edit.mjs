@@ -129,6 +129,22 @@ check('竖线两端留白一致', await ev(`(() => {
   });
   return gaps.length > 0 && gaps.every(g => Math.abs(g) <= 1);
 })()`), true);
+check('子树结束的末段线画满整行', await ev(`(() => {
+  const rows = [...document.querySelectorAll('.mi-ol .ln')];
+  let cases = 0;
+  const bad = [];
+  rows.forEach((ln, i) => {
+    const next = rows[i + 1];
+    [...ln.querySelectorAll('.gd i')].forEach((el, k) => {
+      /* 末段且下一行跳回更浅层级（或已是末行）：线要覆盖整行，不能悬在圆点中间 */
+      if (!el.hasAttribute('data-last') || next && +next.dataset.lv >= k) return;
+      cases++;
+      const rowH = ln.getBoundingClientRect().height;
+      if (Math.abs(el.getBoundingClientRect().height - rowH) > 1) bad.push({ i, k });
+    });
+  });
+  return cases > 0 && bad.length === 0;
+})()`), true);
 
 /* 2c. 待办行的样式：圆点 + 方框同时在（按原型结构，方框只在待办行才渲染） */
 await ev(`document.querySelectorAll('.mi-ol .tx')[0].focus()`);

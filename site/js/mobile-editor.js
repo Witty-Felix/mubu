@@ -22,6 +22,11 @@ const imeGuardMs = 120;
 /* 小于这个数就不算键盘：地址栏、导航栏收起都会留下几十像素的残差 */
 const kbMin = 120;
 const toolbarHeight = 46;
+/* 虚拟键盘 API 优先：让浏览器直接上报键盘遮挡高度（boundingRect / keyboard-inset env）。
+   innerHeight−vv.height 反推在部分厂商浏览器上会把底部手势条也当成键盘，
+   工具栏被抬得比键盘上沿还高，中间露出一截空白。不支持 API 的浏览器走老路。 */
+const virtualKb = navigator.virtualKeyboard;
+if (virtualKb) virtualKb.overlaysContent = true;
 
 function matchingTopics(outline, title, query) {
   const needle = query.trim().toLowerCase();
@@ -58,7 +63,6 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
   let pendingUntil = 0;
 
   const body = () => root.querySelector('.mi-doc-body');
-  const shell = () => root.querySelector('.mi--doc');
   const toolbar = () => root.querySelector('.mi-toolbar');
   const panelEl = () => root.querySelector('.mi-doc-panel');
   const outline = () => root.querySelector('.mi-ol');
@@ -120,18 +124,20 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
 
   /* ---------- 软键盘与工具栏 ---------- */
   function measureKb() {
+    if (virtualKb) return Math.max(0, Math.round(virtualKb.boundingRect.height));
     const vv = window.visualViewport;
     if (!vv) return 0;
     return Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
   }
 
-  /** 把地址栏、导航栏收起留下的几十像素残差抹平成 0 */
-  const kbValue = () => (measureKb() < kbMin ? 0 : measureKb());
-
+  /** 写 --mi-kb-js 兜底变量；支持 API 的浏览器上 :root 的 env 值优先于它 */
   function applyKb(next) {
     kb = next;
-    shell()?.style.setProperty('--mi-kb', `${kb}px`);
+    document.documentElement.style.setProperty('--mi-kb-js', `${kb}px`);
   }
+
+  /** 把地址栏、导航栏收起留下的几十像素残差抹平成 0 */
+  const kbValue = () => (measureKb() < kbMin ? 0 : measureKb());
 
   function animateScroll(to, duration = 340) {
     cancelAnimationFrame(scrollFrame);
@@ -234,6 +240,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
   window.visualViewport?.addEventListener('resize', syncKb);
   window.visualViewport?.addEventListener('scroll', syncKb);
   window.addEventListener('resize', syncKb);
+  virtualKb?.addEventListener('geometrychange', syncKb);
 
   /* ---------- 渲染 ---------- */
   function finishMutation(id, range) {
@@ -595,7 +602,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     /* render() 换掉了整棵 DOM，工具栏的新节点要按当前状态补回 .up */
     const bar = toolbar();
     if (bar) bar.classList.toggle('up', toolbarUp);
-    shell()?.style.setProperty('--mi-kb', `${kb}px`);
+    document.documentElement.style.setProperty('--mi-kb-js', `${kb}px`);
     if (toolbarUp) reveal(false);
   }
 
