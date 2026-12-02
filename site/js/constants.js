@@ -14,13 +14,7 @@ export const MARK_COLORS = [
   '#FFE8CC', '#EDEDED', '#D8F3EC', '#FCE4F0', '#E6EEFF',
 ];
 
-/** 手机底部工具栏「字色」按钮的轮换色，点一次换一个 */
-export const QUICK_COLORS = ['#D64545', '#2F6BFF', '#1F9D55', '#8A5CF6'];
-
 export const DEFAULT_MARK = MARK_COLORS[0];
-
-/** 标题档位 H1→H2→H3→正文 的循环 */
-export const STYLE_CYCLE = { 3: 2, 2: 1, 1: 0, 0: 3 };
 
 /** 写接口要求的自定义头；必须与 server/src/app.js 的 WRITE_HEADER 一致 */
 export const WRITE_HEADER = 'mubu';

@@ -358,11 +358,11 @@
 
 /* 行内操作热区：视觉不变，点击区域放大 */
 .mi-ol .caret{
-  right:-2px;width:30px;height:max(32px,var(--lh));opacity:1;
+  right:-4px;width:34px;height:max(34px,var(--lh));opacity:1;
 }
 .mi-ol .caret i{border-top-width:4.4px;border-left-width:3.4px;border-right-width:3.4px;}
 .mi-ol .bul{
-  width:26px;height:max(30px,var(--lh));display:grid;place-items:center;
+  width:28px;height:max(32px,var(--lh));display:grid;place-items:center;
 }
 .mi-ol .ln.m-active{background:rgba(17,18,22,.035);border-radius:6px;}
 .mi-ol .ln.m-active .tx{color:#111216;}
