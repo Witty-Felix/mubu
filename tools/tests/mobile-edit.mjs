@@ -190,6 +190,18 @@ check('待办行 = 圆点 + 方框', await ev(`(() => {
     apart: chkBox.left >= dotBox.right,
   };
 })()`), { dot: true, box: true, apart: true });
+check('待办方框与圆点同高居中', await ev(`(() => {
+  const ln = document.querySelector('.mi-ol .ln.todo');
+  const chk = ln.querySelector('.chk');
+  const cs = getComputedStyle(chk);
+  const dot = ln.querySelector('.dot').getBoundingClientRect();
+  const svg = chk.querySelector('svg').getBoundingClientRect();
+  return {
+    centered: cs.placeItems === 'center',
+    sameHeight: Math.abs(chk.getBoundingClientRect().height - ln.querySelector('.bul').getBoundingClientRect().height) <= 0.5,
+    checkmarkOnDot: Math.abs((svg.top + svg.height / 2) - (dot.top + dot.height / 2)) <= 0.5,
+  };
+})()`), { centered: true, sameHeight: true, checkmarkOnDot: true });
 await ev(`document.querySelector('[data-act="m-todo"]').click()`);
 await sleep(300);
 

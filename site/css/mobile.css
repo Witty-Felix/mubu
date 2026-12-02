@@ -175,7 +175,7 @@
 /* 待办：圆点后面跟一个独立方框，两个都在（桌面是把圆点换成方框） */
 .mi-ol .ln.todo .dot{display:block;}
 .mi-ol .ln.todo .chk{
-  display:grid;flex:0 0 15px;width:15px;height:var(--lh);margin-right:6px;
+  display:grid;place-items:center;flex:0 0 15px;width:15px;height:var(--lh);margin-right:6px;
   background:transparent;box-shadow:none;border-radius:0;position:relative;
 }
 .mi-ol .ln.todo .chk::before{
