@@ -119,7 +119,7 @@
 .mi-toggle.on{background:#17181D;color:#fff;}
 .mi-doc-body{
   flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
-  overflow-x:clip;padding:4px 15px calc(var(--mi-kb,0px) + 46px + 18px);
+  overflow-x:clip;padding:0 15px calc(var(--mi-kb,0px) + 46px + 18px);
   scrollbar-width:none;overscroll-behavior:contain;
 }
 .mi-doc-body::-webkit-scrollbar{display:none;}

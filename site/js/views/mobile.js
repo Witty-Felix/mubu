@@ -167,6 +167,7 @@ function docPanel(panel, ol, activeIndex) {
       </div>`;
   } else if (panel === 'node' && active) {
     content = `<div class="mi-panel-choices">
+      <button data-act="m-insert" data-mode="child">${mPlus}添加子主题</button>
       <button data-act="m-move" data-d="-1"${disabled(!canMoveBlock(ol, activeIndex, -1))}>${mUp}上移</button>
       <button data-act="m-move" data-d="1"${disabled(!canMoveBlock(ol, activeIndex, 1))}><span class="mi-flip-y">${mUp}</span>下移</button>
       <button class="danger" data-act="m-del"${disabled(ol.length <= 1)}>${trash}删除主题</button>
@@ -238,7 +239,7 @@ function docScreen(route) {
             ${panelButton('m-color', 'color', 'co', '文字颜色', 'A')}
             ${panelButton('m-style', 'style', '', '文字样式', 'H')}
             <span class="sep"></span>
-            ${panelButton('m-add-menu', 'add', '', '新建主题', mPlus)}
+            ${panelButton('m-add-topic', 'add', '', '新建同级主题', mPlus)}
             <button data-act="m-todo" aria-label="待办" aria-pressed="${!!active?.todo}"${disabled(!active)}>${checkCircle}</button>
             ${panelButton('m-node-tools', 'node', '', '主题更多操作', mMoreS)}
           </div>

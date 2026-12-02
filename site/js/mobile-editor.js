@@ -223,11 +223,12 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     const focused = document.activeElement;
     if (!focused?.matches?.(editorSelector)) { hideToolbar(); return; }
     const next = kbValue();
-    if (next === kb) return;
     /* 安卓按返回键收键盘时输入框不会失焦：键盘没了工具栏就必须跟着收 */
     if (next === 0 && kb >= kbMin) { focused.blur?.(); hideToolbar(); return; }
-    applyKb(next);
-    reveal(true);
+    /* 高度没变也要校正视线：键盘稳定后就收手，被编辑的行可能停在工具栏下方 */
+    const changed = next !== kb;
+    if (changed) applyKb(next);
+    reveal(changed || kb > 0);
   }
 
   window.visualViewport?.addEventListener('resize', syncKb);
@@ -633,6 +634,9 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
       case 'm-select-color': case 'm-select-mark': applyStyle(act.slice(9), button.dataset.v || ''); return true;
       case 'm-select-style': applyStyle('style', Number(button.dataset.v)); return true;
       case 'm-indent': case 'm-outdent': case 'm-todo': case 'm-del': changeStructure(act); return true;
+      /* 新建主题：一次点击直接加一条同级，与原型同手感。
+         加子主题的入口放在「主题更多操作」面板里。 */
+      case 'm-add-topic': add('sibling'); return true;
       case 'm-add-menu': openPanel('add'); return true;
       case 'm-node-tools': openPanel('node'); return true;
       case 'm-levels': openPanel('level'); return true;
@@ -705,7 +709,10 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
   }
 
   /* 工具栏与面板：按下即响应，且不抢走编辑区的焦点 */
-  const tappedAt = new WeakMap();
+  /* 记「最近一次被 pointerup 处理过的动作」，不是记节点：
+     面板一开就会 render() 重建 DOM，WeakMap 按节点记的标记会失效，
+     随后浏览器派发的 click 落到新节点上，同一动作被处理两次（面板开了又关）。 */
+  let lastTap = { act: '', at: 0 };
   function bindTap(container, handler) {
     container.addEventListener('mousedown', (event) => event.preventDefault(), { passive: false });
     let held = null;
@@ -726,7 +733,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
       const hit = held;
       held = null;
       if (!hit || hit.moved) return;
-      tappedAt.set(hit.button, performance.now());
+      lastTap = { act: hit.button.dataset.act || '', at: performance.now() };
       handler(hit.button);
     });
     container.addEventListener('pointercancel', () => { held = null; });
@@ -742,12 +749,9 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
   function click(e, button) {
     if (!body() || e.target.closest('[data-act]') !== button) return false;
     if (!button) return false;
-    const inChrome = !!button.closest(chromeSelector);
-    if (inChrome) {
-      const stamp = tappedAt.get(button);
-      if (e.detail !== 0 && stamp && performance.now() - stamp < 700) return true;
-      return handle(button);
-    }
+    const act = button.dataset.act || '';
+    /* pointerup 已经处理过同一个动作：这次 click 是它派生的，别重复执行 */
+    if (act && act === lastTap.act && performance.now() - lastTap.at < 700) return true;
     return handle(button);
   }
 

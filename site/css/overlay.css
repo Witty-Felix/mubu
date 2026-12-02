@@ -138,7 +138,21 @@
 .sync-feedback button:disabled{opacity:.55;cursor:wait;}
 .sync-feedback [data-retry-sync]{margin-top:6px;}
 @media (max-width:760px){
-  .sync-feedback{padding-top:max(8px,env(safe-area-inset-top));}
+  /* 手机上提示条不占布局：改成底部浮层，避开顶栏那 7 个按钮。
+     编辑时（工具栏浮起）再抬 46px，别压住格式栏；键盘弹起时跟着抬到键盘上沿。 */
+  .has-sync-feedback{display:block;height:100vh;height:100dvh;}
+  .has-sync-feedback>.app-root{height:100%;}
+  .sync-feedback{
+    position:fixed;left:10px;right:10px;z-index:55;
+    bottom:calc(12px + env(safe-area-inset-bottom,0px) + var(--mi-kb,0px));
+    padding:9px 12px;border:1px solid #D4D9E7;border-radius:12px;
+    box-shadow:0 8px 24px -12px rgba(17,18,22,.35);
+    font-size:12px;transition:bottom .3s cubic-bezier(.22,.61,.28,1);
+  }
+  /* 工具栏浮起时把它顶上去（46px 是格式栏高度） */
+  .has-sync-feedback:has(.mi-toolbar.up) .sync-feedback{
+    bottom:calc(12px + env(safe-area-inset-bottom,0px) + var(--mi-kb,0px) + 46px);
+  }
   .sync-actions small{flex-basis:100%;}
-  .sync-feedback button{min-height:40px;}
+  .sync-feedback button{min-height:34px;}
 }

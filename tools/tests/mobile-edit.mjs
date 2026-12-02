@@ -287,16 +287,32 @@ await tap('.mi-ol .ln .chk');
 check('点复选框不改折叠状态', await ev(`document.querySelector('.mi-ol .ln').classList.contains('folded')`), foldedBefore);
 check('点复选框勾选完成', await ev(`document.querySelector('.mi-ol .ln').classList.contains('done')`), foldedBefore === false);
 
-/* 9. 新建入口：添加子主题落在当前行下 */
+/* 9. 新建入口：一次点击直接加同级（原型手感）；加子主题走主题操作面板 */
 const beforeAdd = await rows();
-await click('[data-act="m-add-menu"]');
-await sleep(120);
-check('新建面板给出同级/子级', await ev(`[...document.querySelectorAll('[data-act="m-insert"]')].map(x => x.dataset.mode).join(',')`), 'sibling,child');
-await click('[data-act="m-insert"][data-mode="child"]');
+await click('[data-act="m-add-topic"]');
+await sleep(250);
+const addedSibling = await rows();
+check('点新建主题一次就加一行', addedSibling.length, beforeAdd.length + 1);
+check('新行是同层级', addedSibling.filter(r => r.lv === beforeAdd[0].lv).length, beforeAdd.filter(r => r.lv === beforeAdd[0].lv).length + 1);
+await click('[data-act="m-history"][data-dir="undo"]');
+await sleep(250);
+
+await select(0, 0, 0);
 await sleep(200);
+/* 「主题更多操作」在工具栏右侧，需要先横向滚到可见再点（与真机一致） */
+await ev(`(() => { const s = document.querySelector('.mi-tools'); if (s) s.scrollLeft = s.scrollWidth; return true; })()`);
+await sleep(150);
+await click('[data-act="m-node-tools"]');
+await sleep(350);
+check('主题操作面板给出添加子主题', await ev(`!!document.querySelector('[data-act="m-insert"][data-mode="child"]')`), true);
+const beforeChild = await rows();
+await click('[data-act="m-insert"][data-mode="child"]');
+await sleep(250);
 const added = await rows();
-check('添加子主题多一行', added.length, beforeAdd.length + 1);
-check('子主题层级加一', added[1].lv, beforeAdd[0].lv + 1);
+check('添加子主题多一行', added.length, beforeChild.length + 1);
+check('子主题层级加一', added[1].lv, beforeChild[0].lv + 1);
+await ev(`(() => { const p = document.querySelector('.mi-doc-panel'); if (p) { const c = p.querySelector('[data-act="m-panel-close"]'); if (c) c.click(); } return true; })()`);
+await sleep(150);
 
 /* 10. 字色面板直接选色 */
 await select(0, 0, 0);
@@ -315,8 +331,10 @@ const topIndexes = snapshot.map((r, i) => (r.lv === 0 ? i : -1)).filter(i => i >
 const secondTop = topIndexes[1];
 const topTextsBefore = topIndexes.map(i => snapshot[i].text);
 await select(secondTop, 0, 0);
+await ev(`(() => { const s = document.querySelector('.mi-tools'); if (s) s.scrollLeft = s.scrollWidth; return true; })()`);
+await sleep(150);
 await click('[data-act="m-node-tools"]');
-await sleep(120);
+await sleep(200);
 await click('[data-act="m-move"][data-d="-1"]');
 await sleep(200);
 const afterMove = await rows();
@@ -380,11 +398,17 @@ await sleep(500);
 check('冲突时显示提示条', await ev(`!document.querySelector('.sync-feedback').hidden`), true);
 check('提示条说明草稿已保留', await ev(`document.querySelector('.sync-feedback [role="status"]').textContent.includes('冲突')`), true);
 check('提供导出与恢复', await ev(`!!document.querySelector('[data-export-draft]') && !!document.querySelector('[data-recover-draft]')`), true);
-check('提示条不遮挡编辑区', await ev(`(() => {
-  const bar = document.querySelector('.sync-feedback').getBoundingClientRect();
-  const body = document.querySelector('.mi-doc-body').getBoundingClientRect();
-  return bar.bottom <= body.top + 1;
-})()`), true);
+/* 手机上提示条浮在顶栏之上、不占布局：正文可用高度必须和无提示条时一样 */
+check('提示条不挤压编辑区高度', await ev(`(() => {
+  const bar = document.querySelector('.sync-feedback');
+  const body = document.querySelector('.mi-doc-body');
+  const shell = document.querySelector('.mi--doc');
+  return {
+    floating: getComputedStyle(bar).position === 'fixed',
+    bodyTakesFullShell: Math.abs(body.getBoundingClientRect().height - (shell.getBoundingClientRect().height - document.querySelector('.mi-bar').getBoundingClientRect().height)) <= 2,
+    overlap: bar.getBoundingClientRect().bottom > body.getBoundingClientRect().top,
+  };
+})()`), { floating: true, bodyTakesFullShell: true, overlap: true });
 
 check('页面没有未捕获异常', b.errors, []);
 b.close();

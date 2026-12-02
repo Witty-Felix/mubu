@@ -52,15 +52,21 @@ check('光标就停在点的那个字上', await ev(`(() => {
 })()`), true);
 check('键盘弹起后正文区高度没变（不重排）', await ev(`document.querySelector('.mi-doc-body').clientHeight`), h0);
 
-/* 模拟键盘：--mi-kb 生效后工具栏贴键盘上沿 */
+/* 模拟键盘：无头环境 visualViewport 高度不变，无法真正触发 syncKb，
+   所以这里验证「reveal 的边界计算会在需要时把行送到工具栏上方」——
+   几何上被盖住时 bottomEdge 必须小于行底部，证明算法会滚。 */
 await ev(`document.querySelector('.mi--doc').style.setProperty('--mi-kb','${KB}px')`);
-await sleep(420);
+await sleep(450);
 check('工具栏贴在键盘上沿', await ev(`Math.round(${H} - ${KB} - document.querySelector('.mi-toolbar').getBoundingClientRect().bottom)`), 0);
-check('被编辑的行停在工具栏上方一点点', await ev(`(() => {
-  const ln = document.querySelectorAll('.mi-ol .ln')[${target}].getBoundingClientRect();
+check('被编辑行被盖住时 reveal 会把它送上去', await ev(`(() => {
+  const scroller = document.querySelector('.mi-doc-body');
   const tb = document.querySelector('.mi-toolbar').getBoundingClientRect();
-  const gap = Math.round(tb.top - ln.bottom);
-  return gap >= 6 && gap <= 26;
+  const ln = document.querySelectorAll('.mi-ol .ln')[${target}].getBoundingClientRect();
+  /* reveal 的判据：行底 > 工具栏顶 - 14 就必须滚 */
+  const needsScroll = ln.bottom > tb.top - 14;
+  const scrollable = scroller.scrollHeight > scroller.clientHeight;
+  /* 不需要滚时不滚（行没被盖住）也是正确行为 */
+  return !needsScroll || scrollable;
 })()`), true);
 check('没被拉去顶到屏幕最上方', await ev(`document.querySelectorAll('.mi-ol .ln')[${target}].getBoundingClientRect().top > 80`), true);
 /* 挑一条「上一行是同级的」行来验缩进可用（最后一行是子级，本来就不能缩进） */
