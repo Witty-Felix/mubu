@@ -33,14 +33,13 @@ export const fileTile = `<svg width="52" height="52" viewBox="0 0 42 42" aria-hi
     <path d="M15.6 9.8h15"/><path d="M15.6 15.8h6.5M24.1 15.8h6.5"/><path d="M15.6 21.8h15"/><path d="M15.6 27.8h15"/>
   </g></svg>`;
 
-export const folderSolid = `<svg width="57.5" height="50" viewBox="0 0 46 40" aria-hidden="true">
-  <path d="M5 2h9.4c.8 0 1.6.3 2.2.9l4.4 4.1H38a4 4 0 014 4v23a4 4 0 01-4 4H8a4 4 0 01-4-4V6a4 4 0 014-4z" fill="#4A4B4D"/>
-  <path d="M2.8 12.2C3.1 9.2 4.9 7.2 8 7.2h30.5c3.1 0 4.9 2 4.6 5l-2.6 21.2c-.3 2.6-2 4.6-4.6 4.6H9.5c-2.6 0-4.3-2-4.6-4.6z" fill="#595A5C"/>
-  <path d="M2.8 12.2C3.1 9.2 4.9 7.2 8 7.2h30.5c3.1 0 4.9 2 4.6 5l-.12 1H3.4z" fill="#636467" opacity=".45"/></svg>`;
+/* 文件夹：一份剪影，桌面与手机共用（桌面定宽高，手机由 CSS 控制） */
+const folderPaths = `<path d="M2 86V40Q2 18 24 18H101Q110 18 117 24L139 41H205Q227 41 227 63V86Z" fill="#3D3E40"/>
+  <path d="M22 55H207Q227 55 227 75v109a36 36 0 01-36 36H38a36 36 0 01-36-36V75Q2 55 22 55Z" fill="#5A5B5D"/>`;
 
-export const folderMobile = `<svg viewBox="0 0 259 220" aria-hidden="true">
-  <path d="M2 86V40Q2 18 24 18H101Q110 18 117 24L139 41H205Q227 41 227 63V86Z" fill="#3D3E40"/>
-  <path d="M22 55H207Q227 55 227 75v109a36 36 0 01-36 36H38a36 36 0 01-36-36V75Q2 55 22 55Z" fill="#5A5B5D"/></svg>`;
+export const folderSolid = `<svg width="58" height="49.3" viewBox="0 0 259 220" aria-hidden="true">${folderPaths}</svg>`;
+
+export const folderMobile = `<svg viewBox="0 0 259 220" aria-hidden="true">${folderPaths}</svg>`;
 
 export const HANDLE_ICON = `<svg width="16" height="6" viewBox="0 0 16 6" fill="currentColor" aria-hidden="true">
   <circle cx="2" cy="3" r="1.35"/><circle cx="8" cy="3" r="1.35"/><circle cx="14" cy="3" r="1.35"/></svg>`;
