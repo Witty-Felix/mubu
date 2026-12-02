@@ -130,7 +130,7 @@
 }
 .mi-doc-body::-webkit-scrollbar{display:none;}
 .mi-title{
-  font-size:28px;line-height:1.34;font-weight:400;letter-spacing:-.01em;color:#141519;
+  font-size:24px;line-height:1.34;font-weight:400;letter-spacing:-.01em;color:#141519;
   outline:none;margin:2px 0 16px;padding:0 20px 0 7px;caret-color:#111216;
 }
 .mi-title:empty::before{content:"无标题";color:#C9CAD1;}
@@ -141,11 +141,16 @@
 .mi-ol .ln[data-lv="0"]{margin-top:14px;}
 .mi-ol > .ln:first-child{margin-top:0;}
 .mi-ol .tx{
-  font-size:18px;line-height:var(--lh);color:#25262C;
+  font-size:16px;line-height:var(--lh);color:#25262C;
   padding:0 20px 0 0;min-height:var(--lh);border-radius:0;
 }
-.mi-ol .ln[data-style="3"]{--lh:30px;}
-.mi-ol .ln[data-style="3"] .tx{font-size:18px;font-weight:400;color:#25262C;}
+/* 正文档字号与官方 App 实测对齐：正文 16/26，行高=字号×1.6；
+   官方行距 26、行高 32（含 3px 上下 padding），换算见 2026-12-02 字号实测 */
+.mi-ol .ln[data-style="3"]{--lh:26px;}
+.mi-ol .ln[data-style="3"] .tx{font-size:16px;font-weight:400;color:#25262C;}
+/* 一级主题自动抬到官方同款 20/32：官方没有手动标题档，层级即字号（与正文同字重同色） */
+.mi-ol .ln[data-style="3"][data-lv="0"]{--lh:32px;}
+.mi-ol .ln[data-style="3"][data-lv="0"] .tx{font-size:20px;}
 .mi-ol .ln[data-style="2"]{--lh:34px;}
 .mi-ol .ln[data-style="2"] .tx{font-size:23px;font-weight:500;color:#141519;}
 .mi-ol .ln[data-style="1"]{--lh:37px;}

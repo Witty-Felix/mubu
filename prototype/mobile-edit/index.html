@@ -77,7 +77,7 @@ button{
 
 /* 标题：H1 的字号，但不是粗体 */
 .title.tx{
-  font-size:28px;line-height:1.34;font-weight:400;letter-spacing:-.01em;color:#141519;
+  font-size:24px;line-height:1.34;font-weight:400;letter-spacing:-.01em;color:#141519;
   margin:2px 0 16px;padding-left:7px;outline:none;caret-color:#111216;
 }
 .title:empty::after{content:"无标题";color:#C9CAD1;}
@@ -131,16 +131,19 @@ button{
 
 .tx{
   flex:1 1 auto;min-width:0;
-  font-size:18px;line-height:var(--lh);color:#25262C;
+  font-size:16px;line-height:var(--lh);color:#25262C;
   padding:0 20px 0 0;
   white-space:pre-wrap;overflow-wrap:break-word;
   outline:none;caret-color:#111216;
   min-height:var(--lh);
   -webkit-user-select:text;user-select:text;
 }
-/* 字号只由样式决定，跟缩进层级无关：谁都默认是正文 */
-.ln[data-style="3"]{--lh:30px;}
-.ln[data-style="3"] .tx{font-size:18px;font-weight:400;color:#25262C;}
+/* 字号对齐官方 App 实测：正文 16/26（行高=字号×1.6）；
+   一级主题自动抬到官方同款 20/32——官方没有手动标题档，层级即字号 */
+.ln[data-style="3"]{--lh:26px;}
+.ln[data-style="3"] .tx{font-size:16px;font-weight:400;color:#25262C;}
+.ln[data-style="3"][data-lv="0"]{--lh:32px;}
+.ln[data-style="3"][data-lv="0"] .tx{font-size:20px;}
 .ln[data-style="2"]{--lh:34px;}
 .ln[data-style="2"] .tx{font-size:23px;font-weight:500;color:#141519;}
 .ln[data-style="1"]{--lh:37px;}

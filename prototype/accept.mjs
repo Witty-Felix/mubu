@@ -96,7 +96,8 @@ for (const v of [0, 1, 2, 3]) {
   })()`);
   sizes.push(r && r.size); lh.push(r && r.lh);
 }
-check('四档字号各不相同', sizes, ['28px', '25px', '23px', '18px']);
+/* 量到的 style3 行是 lv0 正文行：官方规则下一级主题自动 20px */
+check('四档字号各不相同', sizes, ['28px', '25px', '23px', '20px']);
 check('切完只有一个按钮是选中态', await ev(`[...document.querySelectorAll('[data-act="m-select-style"]')].filter(x => x.getAttribute('aria-pressed') === 'true').length`), 1);
 check('换档后行高跟着字号走', lh.every((v, i) => i === 0 || lh[i - 1] > v), true);
 check('面板不吃正文高度（依旧不重排）', await ev(`document.querySelector('.mi-doc-body').clientHeight`), h0);

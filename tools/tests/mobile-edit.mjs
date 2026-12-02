@@ -85,15 +85,24 @@ check('缩进那一对钉在右边', await ev(`(() => {
   return before === after && before >= 390 - 12;
 })()`), true);
 
-/* 2. 排版：字号按样式档位走，与缩进层级无关 */
-check('标题 28px 且不是粗体', await ev(`(() => {
+/* 2. 排版：字号对齐官方 App 实测（正文 16/26，一级主题自动 20/32，标题 24） */
+check('标题 24px 且不是粗体', await ev(`(() => {
   const s = getComputedStyle(document.querySelector('.mi-title'));
   return { size: s.fontSize, weight: s.fontWeight };
-})()`), { size: '28px', weight: '400' });
-check('正文 18px / 常规', await ev(`(() => {
-  const s = getComputedStyle(document.querySelector('.mi-ol .ln[data-style="3"] .tx'));
+})()`), { size: '24px', weight: '400' });
+check('正文 16px / 常规', await ev(`(() => {
+  /* 一级主题已被官方规则抬到 20px，这里量的是非一级的正文行 */
+  const ln = [...document.querySelectorAll('.mi-ol .ln[data-style="3"]')].find(el => el.dataset.lv !== '0');
+  if (!ln) return { missing: true };
+  const s = getComputedStyle(ln.querySelector('.tx'));
   return { size: s.fontSize, weight: s.fontWeight };
-})()`), { size: '18px', weight: '400' });
+})()`), { size: '16px', weight: '400' });
+check('一级主题自动 20px / 常规', await ev(`(() => {
+  const ln = document.querySelector('.mi-ol .ln[data-style="3"][data-lv="0"]');
+  if (!ln) return { missing: true };
+  const s = getComputedStyle(ln.querySelector('.tx'));
+  return { size: s.fontSize, weight: s.fontWeight, lh: parseFloat(getComputedStyle(ln).getPropertyValue('--lh')) };
+})()`), { size: '20px', weight: '400', lh: 32 });
 check('H3：23px / 中等字重', await ev(`(() => {
   /* 夹具里不一定有 H3 行，先临时把第一行换成 H3 量一次再恢复 */
   const ln = document.querySelector('.mi-ol .ln');
