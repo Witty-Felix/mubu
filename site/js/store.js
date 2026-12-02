@@ -11,38 +11,67 @@ export const state = {
   prefs: { expanded: [], sort: 'custom', listView: false },
 };
 
-/** 只存在内存里的界面状态 */
+/** 只存在内存里的界面状态。
+    字段按归属分三族（owner 拥有写权限）：
+      - shared.*  : 跨壳共享（focusId / search / pendingFocus / toast / dialog）
+      - desktop.* : 桌面壳私有（drawer / sideOpen / lineMenu / nodeMenu / newMenu / sortMenu / levelMenu / selLine / descEdit / docScroll / mapZoom / view / openId / folderId）
+      - mobile.*  : 手机壳私有（mSheet / mNode / mPrompt / mLine / mScroll / mEditing / mPanel / mFind / mHistory）
+    为了兼容现有 ui.xxx 访问，所有字段直接铺在 ui 对象上；
+    但每族的「重置」由各自的工厂函数负责，owner 模块只调用 reset 即可。 */
+
+function createSharedUi() {
+  return {
+    focusId: null,
+    pendingFocus: null,
+    search: null,
+    toast: null,
+    dialog: null,
+  };
+}
+
+function createDesktopUi() {
+  return {
+    view: 'all',
+    openId: '',
+    folderId: null,
+    drawer: false,
+    sideOpen: true,
+    lineMenu: null,
+    nodeMenu: null,
+    levelMenu: false,
+    newMenu: false,
+    sortMenu: false,
+    selLine: null,
+    descEdit: null,
+    docScroll: 0,
+    mapZoom: 1,
+  };
+}
+
+function createMobileUi() {
+  return {
+    mSheet: false,
+    mNode: null,
+    mPrompt: null,
+    mLine: null,
+    mScroll: 0,
+    mEditing: false,
+    mPanel: null,
+    mFind: null,
+    mHistory: { undo: false, redo: false },
+  };
+}
+
 export const ui = {
-  view: 'all',
-  openId: '',
-  folderId: null,
-  drawer: false,
-  sideOpen: true,
-  dialog: null,
-  search: null,
-  toast: null,
-  lineMenu: null,
-  nodeMenu: null,
-  levelMenu: false,
-  newMenu: false,
-  sortMenu: false,
-  selLine: null,
-  descEdit: null,
-  focusId: null,
-  docScroll: 0,
-  mapZoom: 1,
-  pendingFocus: null,
-  /* 移动端 */
-  mSheet: false,
-  mNode: null,
-  mPrompt: null,
-  mLine: null,
-  mScroll: 0,
-  mEditing: false,
-  mPanel: null,
-  mFind: null,
-  mHistory: { undo: false, redo: false },
+  ...createSharedUi(),
+  ...createDesktopUi(),
+  ...createMobileUi(),
 };
+
+/** 把手机族的字段一次性重置（mobile-editor.reset 用） */
+export function resetMobileUi() {
+  Object.assign(ui, createMobileUi());
+}
 
 /* ---------- 读 ---------- */
 export const get = (id) => state.nodes[id] || null;
