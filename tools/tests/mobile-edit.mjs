@@ -31,7 +31,7 @@ const select = (index, from, to) => ev(`(() => {
   return s.toString();
 })()`);
 /** 点某一行的第 ch 个字符，模拟真实落点 */
-const tapChar = async (index, ch) => {
+const tapChar = async (index, ch, waitMs = 600) => {
   const box = await ev(`(() => {
     const tx = document.querySelectorAll('.mi-ol .tx')[${index}];
     if (!tx) return null;
@@ -55,11 +55,35 @@ const tapChar = async (index, ch) => {
     await b.send('Input.dispatchMouseEvent', { type, x: box.x, y: box.y, button: 'left', clickCount: 1 });
     await sleep(30);
   }
-  await sleep(600);
+  await sleep(waitMs);
 };
 
 await b.goto('/doc/d7');
 await sleep(300);
+
+// 不只检查最终隐藏：记录等待期间是否曾经浮出过。
+await ev(`window.__toolbarObserver = new MutationObserver(() => {
+  window.__toolbarShown ||= document.querySelector('.mi-toolbar').classList.contains('up');
+})`);
+for (const exit of ['blur', 'outside']) {
+  await ev(`(() => {
+    window.__toolbarShown = false;
+    window.__toolbarObserver.observe(document.querySelector('.mi-toolbar'), { attributes: true, attributeFilter: ['class'] });
+  })()`);
+  await tapChar(0, 2, 0);
+  check('回归先真实聚焦正文', await ev(`document.activeElement.matches('.mi-ol .tx')`), true);
+  if (exit === 'blur') await ev(`document.activeElement.blur()`);
+  else {
+    const outside = await ev(`(() => { const b = document.querySelector('.mi-bar').getBoundingClientRect(); return { x: b.left + 6, y: b.top + b.height / 2 }; })()`);
+    await b.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...outside, button: 'left', clickCount: 1 });
+    await b.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...outside, button: 'left', clickCount: 1 });
+  }
+  await sleep(600);
+  check(`等待期间${exit === 'blur' ? '失焦' : '点空白'}工具栏未闪现`, await ev(`window.__toolbarShown`), false);
+  check(`等待期间${exit === 'blur' ? '失焦' : '点空白'}工具栏最终隐藏`, await ev(`document.querySelector('.mi-toolbar')?.classList.contains('up')`), false);
+  await ev(`window.__toolbarObserver.disconnect(); document.activeElement.blur()`);
+  await sleep(300);
+}
 
 /* 1. 默认就是编辑态：点字即改，没有「编辑」按钮，工具栏默认在屏外 */
 check('默认没有阅读态外壳', await ev(`document.querySelector('.mi--reading') === null`), true);
@@ -204,6 +228,8 @@ check('待办方框与圆点同高居中', await ev(`(() => {
 })()`), { centered: true, sameHeight: true, checkmarkOnDot: true });
 await ev(`document.querySelector('[data-act="m-todo"]').click()`);
 await sleep(300);
+await ev(`document.activeElement.blur()`);
+await sleep(250);
 
 /* 3. 点字直接编辑：无底纹、无方框，工具栏慢半拍浮上来 */
 const before = await rows();
@@ -466,6 +492,23 @@ check('深跳级文字下方留白对齐', await ev(`(() => {
   }
   return { missing: true };
 })()`), { textGap: true, dotFull: true, textUnderGuide: true });
+await b.send('Emulation.setDeviceMetricsOverride', { width: 600, height: 844, deviceScaleFactor: 2, mobile: true });
+const leaf = `.mi-ol .ln[data-lv="2"]:has(+ .ln[data-lv="0"])`;
+await ev(`document.querySelector('${leaf} .tx').textContent = '主题'.repeat(9)`);
+await ev('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+const ends = () => ev(`(() => {
+  const row = document.querySelector('${leaf}');
+  const rect = row.getBoundingClientRect();
+  return [rect.height, ...[...row.querySelectorAll('.gd i')].map(g => rect.bottom - g.getBoundingClientRect().bottom)];
+})()`);
+const resize = width => b.send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 2, mobile: true });
+const wide = await ends();
+await resize(300);
+await ev('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+const narrow = await ends();
+check('同一主题收窄后换行', narrow[0] > wide[0], true);
+check('换行后圆点线仍画满，文字线保持原留白', wide[2] > 0 && Math.abs(narrow[1]) <= 1 && Math.abs(narrow[2] - wide[2]) <= 1, true);
+await resize(390);
 await b.goto('/doc/d7');
 await sleep(500);
 

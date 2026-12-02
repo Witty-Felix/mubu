@@ -1,6 +1,6 @@
 import * as model from './model.js';
 import { readText } from './util.js';
-import { outlineHTML, fixGuides } from './views/outline.js';
+import { outlineHTML } from './views/outline.js';
 import { DEFAULT_COLOR_SWATCH, DEFAULT_MARK_SWATCH } from './constants.js';
 import {
   TOGGLE_KEYS, getSelectionOffsets, setSelectionOffsets, updateRichText,
@@ -55,6 +55,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
   let cachedSelection = null;
   let lastComposedAt = 0;
   let settleToken = 0;
+  let settling = false;
   let kbPoll = 0;
   let kb = 0;
   let toolbarUp = false;
@@ -180,12 +181,15 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
 
   /** 等键盘落定再让工具栏浮上来：慢半拍是可控的，键盘速度不可控 */
   function showToolbar() {
+    settling = true;
     const token = ++settleToken;
     const t0 = performance.now();
     let last = -1;
     let stable = 0;
     const tick = () => {
       if (token !== settleToken) return;
+      const focused = document.activeElement;
+      if (!focused?.matches?.(editorSelector) && !ui.mPanel) { hideToolbar(); return; }
       const value = kbValue();
       if (value === last) stable++;
       else { stable = 0; last = value; }
@@ -199,6 +203,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
   }
 
   function commitToolbar() {
+    settling = false;
     const bar = toolbar();
     if (!bar) return;
     applyKb(kbValue());
@@ -211,6 +216,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
   }
 
   function hideToolbar() {
+    settling = false;
     settleToken++;
     clearInterval(kbPoll);
     toolbarUp = false;
@@ -267,7 +273,6 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     const line = element.closest('.ln');
     line?.classList.toggle('done', !!node.done);
     if (line) line.dataset.style = String(node.style ?? 3);
-    fixGuides(root);
     return true;
   }
 
@@ -569,7 +574,6 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
       // 局部刷新大纲，查找框保留焦点与选区。
       const old = outline();
       if (old) old.outerHTML = outlineHTML(rows, { cls: 'mi-ol', editable: true, mobile: true, reveal: set });
-      fixGuides(root);
     }
     paintFind();
   }
@@ -607,6 +611,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
   }
 
   function reset() {
+    settling = false;
     settleToken++;
     clearInterval(kbPoll);
     toolbarUp = false;
@@ -924,7 +929,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
 
   /** 点正文以外就结束编辑：不等人失焦——安卓点空白经常不失焦，键盘却没了 */
   function dismiss(e) {
-    if (!toolbarUp) return;
+    if (!toolbarUp && !settling) return;
     /* 顶栏、工具栏、面板都是编辑控件：碰它们不算「离开正文」 */
     if (e.target.closest?.(`${chromeSelector}, .mi-title, .mi-ol .tx, .mi-ol .tx-desc, .mi-ol .caret, .mi-ol .bul`)) return;
     document.activeElement?.blur?.();

@@ -74,15 +74,38 @@ export function outlineHTML(ol, opt = {}) {
       + `</div></div>`;
   }).join('');
 
+  if (opt.mobile) return `<mobile-outline class="ol ${opt.cls || ''}" data-list="1" style="display:block">${html}</mobile-outline>`;
   return `<div class="ol ${opt.cls || ''}" data-list="1">${html}</div>`;
 }
 
-/**
- * 渲染后实测桌面端「有子节点的行」的竖线长度（--self-h）。
- * 手机端竖线固定画满整行，不再需要 JS 续接。
- */
+// 局部查找、切文档都会替换整个大纲，观察器随节点一起挂载和释放。
+customElements.define('mobile-outline', class extends HTMLElement {
+  connectedCallback() {
+    const schedule = () => {
+      if (!this.frame) this.frame = requestAnimationFrame(() => {
+        this.frame = 0;
+        measureGuides(this);
+      });
+    };
+    this.resize = new ResizeObserver(schedule);
+    this.resize.observe(this);
+    this.changes = new MutationObserver(schedule);
+    this.changes.observe(this, { subtree: true, childList: true, characterData: true });
+    schedule();
+  }
+  disconnectedCallback() {
+    this.resize.disconnect();
+    this.changes.disconnect();
+    cancelAnimationFrame(this.frame);
+    this.frame = 0;
+  }
+});
+
 export function fixGuides(root = document) {
-  root.querySelectorAll('.ol').forEach(olEl => {
+  root.querySelectorAll('.ol:not(.mi-ol)').forEach(measureGuides);
+}
+
+function measureGuides(olEl) {
     const rows = Array.from(olEl.children);
 
     /* 手机端：竖线末端正对下一行文字、且没有对齐圆点时，把线收短到
@@ -145,5 +168,4 @@ export function fixGuides(root = document) {
         : rows[endI].offsetTop + rows[endI].offsetHeight;
       r.style.setProperty('--self-h', Math.max(0, endY - r.offsetTop - start) + 'px');
     });
-  });
 }
