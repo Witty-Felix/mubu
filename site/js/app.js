@@ -14,6 +14,7 @@ import { cloud } from './cloud.js';
 import { BP_MOBILE, BP_DRAWER } from './constants.js';
 import { createMobileEditor } from './mobile-editor.js';
 import { createSync } from './sync.js';
+import { createSyncBanner } from './views/sync-banner.js';
 import { readEditorText, updateRichText } from './rich-text.js';
 import { session } from './session.js';
 import {
@@ -982,7 +983,7 @@ document.addEventListener('submit', async (e) => {
     session.user = user;
     session.busy = false;
     session.error = '';
-    await pullInto(user);
+    await sync.pull(user);
     startApp();
   } catch (err) {
     session.busy = false;
@@ -1034,72 +1035,10 @@ const sync = createSync(cloud, {
     renderAuth('login');
   },
 });
-const pullInto = sync.pull;
 store.onFlush(sync.schedule);
-
-const syncFeedback = document.createElement('aside');
-syncFeedback.className = 'sync-feedback';
-syncFeedback.setAttribute('aria-label', '同步状态');
-syncFeedback.hidden = true;
-syncFeedback.innerHTML = `<p role="status" aria-live="polite"></p>
-  <div class="sync-actions" data-conflict-actions hidden>
-    <small>有差异的本机文档会保存为独立副本。JSON 备份包含本机文件夹结构。</small>
-    <button type="button" data-export-draft>导出本机 JSON</button>
-    <button type="button" data-recover-draft>恢复文档副本</button>
-  </div>
-  <button type="button" data-retry-sync hidden>重试同步</button>`;
-root.before(syncFeedback);
-const syncMessage = syncFeedback.querySelector('[role="status"]');
-const recoverButton = syncFeedback.querySelector('[data-recover-draft]');
-
-function updateSyncStatus(status = store.getStatus()) {
-  const conflict = status === 'conflict';
-  const offline = status === 'offline';
-  const saving = status === 'saving';
-  const label = conflict ? '同步冲突' : offline ? '未同步' : saving ? '保存中…' : '已保存';
-  const desktop = root.querySelector('[data-saved]');
-  const mobile = root.querySelector('[data-sync]');
-  if (desktop) {
-    desktop.textContent = label;
-    desktop.classList.toggle('busy', saving);
-  }
-  if (mobile) mobile.textContent = saving ? '同步中' : conflict || offline ? label : '';
-  syncFeedback.hidden = !session.user || !(conflict || offline);
-  document.body.classList.toggle('has-sync-feedback', !syncFeedback.hidden);
-  syncFeedback.querySelector('[data-conflict-actions]').hidden = !conflict;
-  syncFeedback.querySelector('[data-retry-sync]').hidden = !offline;
-}
-
-store.onSaveStatus((status) => {
-  syncMessage.textContent = status === 'conflict' ? '同步发生冲突，本机草稿已保留。'
-    : status === 'offline' ? '暂时无法同步，编辑会保存在本机。' : '';
-  updateSyncStatus(status);
-});
-new MutationObserver(() => updateSyncStatus()).observe(root, { childList: true });
-
-syncFeedback.querySelector('[data-export-draft]').addEventListener('click', () => {
-  const json = JSON.stringify(store.workspaceDoc(), null, 2);
-  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-  const link = Object.assign(document.createElement('a'), { href: url, download: '幕布本机草稿.json' });
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-});
-syncFeedback.querySelector('[data-retry-sync]').addEventListener('click', () => void reconnect());
-recoverButton.addEventListener('click', async () => {
-  recoverButton.disabled = true;
-  syncMessage.textContent = '正在读取云端版本…';
-  try {
-    if (!sync.ready()) await reconnect();
-    const result = await sync.recover();
-    if (!result) throw new Error('无法确认当前账号');
-    if (result.firstId) go(`/doc/${result.firstId}`);
-    else render();
-    toast(result.count ? `已创建 ${result.count} 篇本机草稿副本` : '已载入云端工作区');
-  } catch {
-    syncMessage.textContent = '暂时无法恢复，草稿仍保留在本机。';
-  } finally {
-    recoverButton.disabled = false;
-  }
+createSyncBanner({
+  root, store, session, sync, go, render, toast,
+  reconnect: () => reconnect(),
 });
 
 let reconnecting = null;
@@ -1113,7 +1052,7 @@ function reconnect() {
 async function resumeSync() {
   const previous = session.user;
   if (sync.active()) {
-    await pullInto(previous);
+    await sync.pull(previous);
     startApp();
     return;
   }
@@ -1122,7 +1061,7 @@ async function resumeSync() {
   if (session.user !== previous) return;
   session.user = me.user;
   if (!me.user) { renderAuth('login'); return; }
-  await pullInto(me.user);
+  await sync.pull(me.user);
   startApp();
 }
 
@@ -1156,7 +1095,7 @@ async function boot() {
   if (!me.user) { session.user = null; renderAuth('login'); return; }
 
   session.user = me.user;
-  await pullInto(me.user);
+  await sync.pull(me.user);
   startApp();
 }
 

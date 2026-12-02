@@ -34,7 +34,11 @@ http.createServer(async (req, res) => {
     const buf = await readFile(target);
     return send(res, 200, buf, MIME[extname(target)] || 'application/octet-stream');
   } catch {
-    // 这里和生产的 try_files 一致：找不到就走前端路由
+    // 生产 nginx 对 /js/、/css/ 是 try_files $uri =404；本地也照做，别把打错的资源名回落成 HTML
+    if (path.startsWith('/js/') || path.startsWith('/css/')) {
+      return send(res, 404, 'not found', 'text/plain; charset=utf-8');
+    }
+    // 其余路径和生产的 try_files 一致：找不到就走前端路由
     try {
       return send(res, 200, await readFile(join(ROOT, 'index.html')), MIME['.html']);
     } catch {

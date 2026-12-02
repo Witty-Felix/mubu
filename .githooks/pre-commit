@@ -1,0 +1,7 @@
+#!/bin/sh
+# 提交前只跑“秒级、无浏览器”的检查：机械规则 + 纯逻辑测试。
+# 浏览器回归（route / mobile / smoke）留给 npm run test:*，别拖慢每次提交。
+set -e
+
+npm run check
+node --test tools/tests/model.mjs tools/tests/sync-conflict.mjs

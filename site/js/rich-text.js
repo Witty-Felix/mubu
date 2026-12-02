@@ -1,17 +1,17 @@
 import { esc } from './util.js';
 
-const TOGGLES = ['bold', 'italic', 'underline', 'strike'];
-const KEYS = [...TOGGLES, 'color', 'mark'];
+export const TOGGLE_KEYS = ['bold', 'italic', 'underline', 'strike'];
+const KEYS = [...TOGGLE_KEYS, 'color', 'mark'];
 const HEX_COLOR = /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/i;
 
 function formatValue(key, value) {
-  if (TOGGLES.includes(key)) return value === true;
+  if (TOGGLE_KEYS.includes(key)) return value === true;
   return typeof value === 'string' && HEX_COLOR.test(value) ? value : null;
 }
 
 function nodeFormat(node) {
   return Object.fromEntries(KEYS.map(key => [
-    key, formatValue(key, TOGGLES.includes(key) ? node.fmt?.[key] : node[key]),
+    key, formatValue(key, TOGGLE_KEYS.includes(key) ? node.fmt?.[key] : node[key]),
   ]));
 }
 
@@ -66,6 +66,24 @@ export function sliceRichText(node, start, end) {
   return explicitRuns(runs);
 }
 
+/** 把一行在光标处拆成两行：前半留原行，后半进 next，格式范围跟着切 */
+export function splitRichText(node, next, start, end) {
+  const text = String(node.text ?? '');
+  const from = bound(start, text.length);
+  const to = bound(end, text.length);
+  const left = sliceRichText(node, 0, from);
+  const right = sliceRichText(node, to, text.length);
+  for (const key of ['style', 'color', 'mark']) {
+    if (node[key] != null) next[key] = structuredClone(node[key]);
+  }
+  if (node.fmt) next.fmt = { ...node.fmt };
+  next.text = text.slice(to);
+  if (right.length) next.rich = right;
+  node.text = text.slice(0, from);
+  if (left.length) node.rich = left;
+  else delete node.rich;
+}
+
 export function inlineFormatValue(node, start, end, key) {
   if (!KEYS.includes(key)) return undefined;
   const inherited = nodeFormat(node)[key];
@@ -87,7 +105,7 @@ export function applyInlineFormat(node, start, end, key, value) {
   end = bound(end, length);
   if (!KEYS.includes(key) || start >= end) return false;
   const inherited = nodeFormat(node)[key];
-  const next = value === undefined && TOGGLES.includes(key)
+  const next = value === undefined && TOGGLE_KEYS.includes(key)
     ? inlineFormatValue(node, start, end, key) !== true
     : formatValue(key, value);
   const runs = [];

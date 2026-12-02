@@ -7,7 +7,7 @@
 
 ## 命令
 
-改完代码跑 `npm run check`（语法 + 资源绝对路径 + 断点/色板/写接口头一致性）。本地看效果用 `npm run serve`（带前端路由回落，行为与线上一致）。回归：`npm run test:route`（路径与双壳）、`npm run test:mobile`（手机阅读/编辑全流程）、`npm run test:sync`（冲突草稿）。其余脚本见 `package.json`。
+改完代码跑 `npm run check`（语法 + 资源绝对路径 + 断点/色板/写接口头一致性）。本地看效果用 `npm run serve`（带前端路由回落，行为与线上一致）。回归：`npm run test:model`（结构规则）、`npm run test:sync`（冲突草稿）、`npm run test:route`（路径与双壳）、`npm run test:mobile`（手机编辑全流程）、`npm run test:smoke`（静态资源类型与 404，需先起服务）。提交前钩子 `.githooks/pre-commit` 跑 check + 两个纯逻辑测试，已由 `core.hooksPath` 启用。其余脚本见 `package.json`。
 
 ## 部署
 

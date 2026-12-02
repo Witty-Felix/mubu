@@ -74,6 +74,27 @@ check('撤销后条数回到拆分前', undone.length, before.length);
 check('撤销后原文恢复', undone[0].text, before[0].text);
 check('撤销后子主题回到原行下', undone[1].lv > undone[0].lv, true);
 
+/* 4b. 行尾回车：接在整块之后，原有子树不被空行抢走 */
+await select(0, before[0].text.length, before[0].text.length);
+await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`);
+await sleep(200);
+const endSplit = await rows();
+const kidsAfter = endSplit.filter((r) => r.lv > 0).length;
+check('行尾回车新增一条同级', endSplit.filter((r) => r.lv === 0).length, before.filter((r) => r.lv === 0).length + 1);
+check('行尾回车不吞原有子树', kidsAfter, before.filter((r) => r.lv > 0).length);
+await click('[data-act="m-history"][data-dir="undo"]');
+await sleep(200);
+
+/* 4c. 行首回车：插在当前行之前 */
+await select(0, 0, 0);
+await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`);
+await sleep(200);
+const startSplit = await rows();
+check('行首回车插在最前', startSplit[0].text, '');
+check('原行退到第二条', startSplit[1].text, before[0].text);
+await click('[data-act="m-history"][data-dir="undo"]');
+await sleep(200);
+
 /* 5. 选中两个字加粗：只影响所选，且选区保留 */
 const picked = await select(0, 1, 3);
 await click('[data-act="m-fmt"][data-f="bold"]');
@@ -90,6 +111,10 @@ await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { ke
 await sleep(150);
 check('组词中回车不新增主题', (await rows()).length, beforeIme.length);
 await ev(`document.activeElement.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '测' }))`);
+// 候选确认后紧跟着的回车（isComposing 已为 false）也要吞掉
+await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`);
+await sleep(80);
+check('确认候选后的回车不拆行', (await rows()).length, beforeIme.length);
 
 /* 7. 父主题待办：勾选不改折叠 */
 await select(0, 0, 0);

@@ -1,5 +1,7 @@
 /* 大纲的纯操作：不碰 DOM，不碰存储，便于单独测 */
 
+import { TOGGLE_KEYS } from './rich-text.js';
+
 let seq = 0;
 export const nid = (p = 'n') => p + (++seq).toString(36) + Date.now().toString(36).slice(-4);
 
@@ -64,6 +66,14 @@ export function splitTopic(ol, i) {
   return topic;
 }
 
+/** 紧贴某行之前插一条同级主题（行首回车用） */
+export function insertBefore(ol, i, level) {
+  const lv = level ?? ol[i]?.level ?? 0;
+  const topic = { id: nid('t'), text: '', level: lv, done: false, collapsed: false };
+  ol.splice(i, 0, topic);
+  return topic;
+}
+
 export function insertPastedTopics(ol, i, rows) {
   const node = ol[i];
   const topics = rows.map(({ text, depth }) => ({
@@ -94,6 +104,26 @@ export function toggleTopicTodo(node) {
   if (!node.todo) node.done = false;
 }
 
+export function toggleFold(node) {
+  node.collapsed = !node.collapsed;
+}
+
+/** 上一个同级兄弟的下标；没有同级返回 -1 */
+export function previousSiblingIndex(ol, i) {
+  const level = ol[i]?.level;
+  if (level == null) return -1;
+  let p = i - 1;
+  while (p >= 0 && ol[p].level > level) p--;
+  return ol[p]?.level === level ? p : -1;
+}
+
+/** 还能不能降一级：只能降到「上一个同级 + 1」 */
+export function canIndent(ol, i) {
+  const node = ol[i];
+  if (!node || i === 0) return false;
+  return node.level <= ol[i - 1].level;
+}
+
 export function setTopicStyle(node, value) {
   if (Number.isInteger(value) && value >= 0 && value <= 3) node.style = value;
 }
@@ -102,7 +132,7 @@ export function setTopicFormat(node, key, value) {
   if (key === 'color' || key === 'mark') {
     if (value) node[key] = value;
     else delete node[key];
-  } else if (['bold', 'italic', 'underline', 'strike'].includes(key)) {
+  } else if (TOGGLE_KEYS.includes(key)) {
     node.fmt = { ...node.fmt, [key]: !!value };
   }
 }
@@ -137,9 +167,7 @@ export function canMoveBlock(ol, i, dir) {
   const node = ol[i];
   if (!node || (dir !== -1 && dir !== 1)) return false;
   if (dir > 0) return ol[blockEnd(ol, i)]?.level === node.level;
-  let previous = i - 1;
-  while (previous >= 0 && ol[previous].level > node.level) previous--;
-  return ol[previous]?.level === node.level;
+  return previousSiblingIndex(ol, i) >= 0;
 }
 
 export function moveBlock(ol, i, dir) {
@@ -147,10 +175,8 @@ export function moveBlock(ol, i, dir) {
   const end = blockEnd(ol, i);
 
   if (dir < 0) {
-    let p = i - 1;
+    const p = previousSiblingIndex(ol, i);
     if (p < 0) return false;
-    while (p > 0 && ol[p].level > lv) p--;
-    if (ol[p].level !== lv) return false;
     const block = ol.splice(i, end - i);
     ol.splice(p, 0, ...block);
     return true;

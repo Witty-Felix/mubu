@@ -1,7 +1,7 @@
 import { kids, get, state, ui, relTime, fmtTime, storageBytes } from '../store.js';
 import { session } from '../session.js';
 import { esc } from '../util.js';
-import { blockEnd, mapTree, mkOutline } from '../model.js';
+import { canIndent, canMoveBlock, mapTree, mkOutline } from '../model.js';
 import { MARK_COLORS, TEXT_COLORS } from '../constants.js';
 import { fileTile, folderMobile, levels, trash } from '../icons.js';
 import {
@@ -165,12 +165,9 @@ function docPanel(panel, ol, activeIndex) {
         <button data-act="m-paste-choice" data-mode="plain">原样粘贴</button>
       </div>`;
   } else if (panel === 'node' && active) {
-    let previous = activeIndex - 1;
-    while (previous >= 0 && ol[previous].level > active.level) previous--;
-    const next = blockEnd(ol, activeIndex);
     content = `<div class="mi-panel-choices">
-      <button data-act="m-move" data-d="-1"${disabled(ol[previous]?.level !== active.level)}>${mUp}上移</button>
-      <button data-act="m-move" data-d="1"${disabled(ol[next]?.level !== active.level)}><span class="mi-flip-y">${mUp}</span>下移</button>
+      <button data-act="m-move" data-d="-1"${disabled(!canMoveBlock(ol, activeIndex, -1))}>${mUp}上移</button>
+      <button data-act="m-move" data-d="1"${disabled(!canMoveBlock(ol, activeIndex, 1))}><span class="mi-flip-y">${mUp}</span>下移</button>
       <button class="danger" data-act="m-del"${disabled(ol.length <= 1)}>${trash}删除主题</button>
     </div>`;
   } else {
@@ -228,7 +225,7 @@ function docScreen(route) {
       ${ui.mFind ? docFind(ui.mFind) : ''}
       <div class="mi-doc-body">
         <div class="mi-title" contenteditable="${editing}" spellcheck="false"${editing ? ' data-title="doc" role="textbox" aria-label="文档标题"' : ' role="heading" aria-level="1"'}>${esc(doc.name)}</div>
-        ${outlineHTML(ol, { cls: 'mi-ol', mobile: true, editable: editing, activeId: active?.id, reveal: ui.mFind?.reveal })}
+        ${outlineHTML(ol, { cls: 'mi-ol', mobile: true, editable: editing, reveal: ui.mFind?.reveal })}
       </div>
       ${panel && (editing || panel === 'level') ? docPanel(panel, ol, activeIndex) : ''}
       ${editing ? `<div class="mi-fmt" role="group" aria-label="文字格式">
@@ -243,7 +240,7 @@ function docScreen(route) {
       </div>
       <div class="mi-ops" role="group" aria-label="主题编辑">
         ${panelButton('m-add-menu', 'add', 'mi-add-topic', '新建主题', mPlus)}
-        <button data-act="m-indent" aria-label="降一级"${disabled(!active || activeIndex === 0 || ol[activeIndex - 1].level < active.level)}>${tabIn}</button>
+        <button data-act="m-indent" aria-label="降一级"${disabled(!active || !canIndent(ol, activeIndex))}>${tabIn}</button>
         <button data-act="m-outdent" aria-label="升一级"${disabled(!active?.level)}>${tabOut}</button>
         <button data-act="m-todo" aria-label="待办" aria-pressed="${!!active?.todo}"${disabled(!active)}>${checkCircle}</button>
         ${panelButton('m-node-tools', 'node', '', '主题更多操作', mMoreS)}

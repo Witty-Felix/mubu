@@ -1,46 +1,38 @@
 import * as model from './model.js';
 import { readText } from './util.js';
 import { outlineHTML, fixGuides } from './views/outline.js';
-import { getSelectionOffsets, setSelectionOffsets, readEditorText, updateRichText, applyInlineFormat, sliceRichText, inlineFormatValue } from './rich-text.js';
-
-const getTextSelection = getSelectionOffsets;
-const setTextSelection = setSelectionOffsets;
+import {
+  TOGGLE_KEYS, getSelectionOffsets, setSelectionOffsets, readEditorText, updateRichText,
+  applyInlineFormat, inlineFormatValue, splitRichText,
+} from './rich-text.js';
 
 function inlineValue(node, range, key) {
   if (!range || range.start === range.end) return node.fmt?.[key] ?? node[key];
   return inlineFormatValue(node, range.start, range.end, key);
 }
 
-function splitRichText(node, next, start, end) {
-  const text = node.text || '';
-  const left = sliceRichText(node, 0, start);
-  const right = sliceRichText(node, end, text.length);
-  for (const key of ['fmt', 'color', 'mark', 'style']) {
-    if (node[key] != null) next[key] = structuredClone(node[key]);
-  }
-  next.text = text.slice(end);
-  if (right.length) next.rich = right;
-  node.text = text.slice(0, start);
-  if (left.length) node.rich = left;
-  else delete node.rich;
-}
-
 const lineSelector = '.mi-ol .tx';
 const editorSelector = '.mi-title, .mi-ol .tx, .mi-ol .tx-desc';
 const historyLimit = 30;
-const formats = ['bold', 'italic', 'underline', 'strike'];
+/* 输入法确认候选后，浏览器可能紧接着发一个 isComposing=false 的回车 */
+const imeGuardMs = 120;
 
-function matchingTopics(outline, query) {
+function matchingTopics(outline, title, query) {
   const needle = query.trim().toLowerCase();
   if (!needle) return [];
-  const matches = [];
-  for (const node of outline) {
-    const text = (node.text || '').toLowerCase();
+  const hits = [];
+  const scan = (raw, id, field) => {
+    const text = (raw || '').toLowerCase();
     for (let i = text.indexOf(needle); i !== -1; i = text.indexOf(needle, i + needle.length)) {
-      matches.push({ id: node.id, start: i, end: i + needle.length });
+      hits.push({ id, field, start: i, end: i + needle.length });
     }
+  };
+  scan(title, '__title', 'title');
+  for (const node of outline) {
+    scan(node.text, node.id, 'text');
+    scan(node.desc, node.id, 'desc');
   }
-  return matches;
+  return hits;
 }
 
 export function createMobileEditor({ root, ui, current, render, touch, toast }) {
@@ -51,6 +43,8 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
   let pending = null;
   let pasteText = null;
   let cachedSelection = null;
+  let scrollBack = null;
+  let lastComposedAt = 0;
   let viewportFrame = 0;
 
   const body = () => root.querySelector('.mi-doc-body');
@@ -81,7 +75,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
 
   function selection() {
     const element = byId(ui.mLine);
-    const range = element && getTextSelection(element);
+    const range = element && getSelectionOffsets(element);
     return range ? { id: ui.mLine, ...range } : cachedSelection?.id === ui.mLine ? cachedSelection : null;
   }
 
@@ -149,15 +143,35 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
       const act = button.dataset.act;
       let disabled = !node;
       if (node && act === 'm-outdent') disabled = node.level === 0;
-      if (node && act === 'm-indent') disabled = entry.index === 0 || node.level > entry.rows[entry.index - 1].level;
+      if (node && act === 'm-indent') disabled = !model.canIndent(entry.rows, entry.index);
       if (node && act === 'm-del') disabled = entry.rows.length <= 1;
       button.disabled = disabled;
       if (act === 'm-todo') button.setAttribute('aria-pressed', String(!!node?.todo));
+    }
+    syncPanel(node, range);
+  }
+
+  /** 面板打开时，切行或换选区要跟着回显，不能停在上一行的值 */
+  function syncPanel(node, range) {
+    if (!ui.mPanel) return;
+    if (ui.mPanel === 'color' || ui.mPanel === 'mark') {
+      const key = ui.mPanel;
+      const current = node ? inlineValue(node, range, key) || '' : '';
+      for (const button of root.querySelectorAll(`[data-act="m-select-${key}"]`)) {
+        button.setAttribute('aria-pressed', String((button.dataset.v || '') === current));
+      }
+    }
+    if (ui.mPanel === 'style') {
+      const value = node?.style ?? 3;
+      for (const button of root.querySelectorAll('[data-act="m-select-style"]')) {
+        button.setAttribute('aria-pressed', String(Number(button.dataset.v) === value));
+      }
     }
   }
 
   function start(id, range = null) {
     if (composing) return;
+    if (!ui.mEditing) scrollBack = body()?.scrollTop ?? 0;
     const target = id || ui.mLine || lineId(lines()[0]);
     ui.mEditing = true;
     ui.mFind = null;
@@ -175,6 +189,9 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     cachedSelection = null;
     document.activeElement?.blur();
     render();
+    const scroller = body();
+    if (scroller && scrollBack != null) scroller.scrollTop = scrollBack;
+    scrollBack = null;
   }
 
   function add(mode) {
@@ -194,8 +211,26 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     record();
     const { rows, index, node } = entry;
     const range = selection();
+    const text = node.text || '';
+    const from = range ? range.start : text.length;
+    const till = range ? range.end : text.length;
+
+    // 行首回车：在当前行之前插一条同级空行，原有子树仍属于当前行
+    if (from === 0 && till === 0) {
+      const before = model.insertBefore(rows, index, node.level);
+      ui.mLine = before.id;
+      finishMutation(before.id, { start: 0, end: 0 });
+      return;
+    }
+    // 行尾回车：接在整块之后，避免空行把原有子树吞过去
+    if (till >= text.length) {
+      const after = model.insertTopic(rows, index, 'sibling');
+      ui.mLine = after.id;
+      finishMutation(after.id, { start: 0, end: 0 });
+      return;
+    }
     const next = model.splitTopic(rows, index);
-    if (range) splitRichText(node, next, range.start, range.end);
+    splitRichText(node, next, from, till);
     ui.mLine = next.id;
     finishMutation(next.id, { start: 0, end: 0 });
   }
@@ -249,6 +284,12 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     root.querySelectorAll('[data-act="m-find-step"]').forEach((btn) => { btn.disabled = !state.count; });
     const selected = state.matches[state.index];
     const map = new Map(lines().map((line) => [lineId(line), line]));
+    const target = (hit) => {
+      if (!hit) return null;
+      if (hit.id === '__title') return root.querySelector('.mi-title');
+      const line = map.get(hit.id);
+      return hit.field === 'desc' ? line?.closest('.ln')?.querySelector('.tx-desc') : line;
+    };
     for (const line of map.values()) line.closest('.ln').classList.remove('m-find-current');
     const highlights = globalThis.CSS?.highlights;
     if (highlights && globalThis.Highlight) {
@@ -257,7 +298,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
       const ranges = [];
       let currentRange = null;
       for (const hit of state.matches) {
-        const tx = map.get(hit.id);
+        const tx = target(hit);
         if (!tx) continue;
         const walker = document.createTreeWalker(tx, NodeFilter.SHOW_TEXT);
         let part, offset = 0, start, end;
@@ -278,12 +319,13 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
       highlights.set('mubu-find', new Highlight(...ranges.slice(0, 1000)));
       if (currentRange) highlights.set('mubu-find-current', new Highlight(currentRange));
     }
-    const line = map.get(selected?.id)?.closest('.ln');
-    if (line) {
-      line.classList.add('m-find-current');
+    const selectedEl = target(selected);
+    const line = selectedEl?.closest?.('.ln');
+    if (line) line.classList.add('m-find-current');
+    if (selectedEl) {
       const scroller = body();
       if (scroller) {
-        const box = line.getBoundingClientRect();
+        const box = selectedEl.getBoundingClientRect();
         const window = scroller.getBoundingClientRect();
         if (box.top < window.top || box.bottom > window.bottom) {
           scroller.scrollTop += box.top - window.top - window.height / 3;
@@ -298,7 +340,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     if (!state) return;
     if (step === null) {
       state.query = query;
-      state.matches = matchingTopics(rows, query);
+      state.matches = matchingTopics(rows, current()?.name, query);
       state.count = state.matches.length;
       state.index = 0;
     } else if (state.count) {
@@ -360,7 +402,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
       const el = id === 'title' ? root.querySelector('.mi-title') : byId(id);
       if (el) {
         el.focus({ preventScroll: true });
-        setTextSelection(el, from, end);
+        setSelectionOffsets(el, from, end);
         cachedSelection = id === 'title' ? null : { id, start: from, end };
       }
     }
@@ -397,7 +439,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
       case 'm-history': travel(button.dataset.dir); return true;
       case 'm-fmt': {
         const key = button.dataset.f;
-        if (formats.includes(key) && active()) applyStyle(key, !inlineValue(active().node, selection(), key));
+        if (TOGGLE_KEYS.includes(key) && active()) applyStyle(key, !inlineValue(active().node, selection(), key));
         return true;
       }
       case 'm-color': case 'm-mark': case 'm-style': openPanel(act.slice(2)); return true;
@@ -430,9 +472,18 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
         return true;
       }
       case 'm-level-set': {
+        const rows = current().outline;
         record();
-        model.collapseToLevel(current().outline, Number(button.dataset.v));
-        finishMutation(ui.mLine, selection());
+        model.collapseToLevel(rows, Number(button.dataset.v));
+        const visible = new Set(model.visibleRows(rows).map(({ n }) => n.id));
+        if (ui.mLine && !visible.has(ui.mLine)) {
+          const index = rows.findIndex((row) => row.id === ui.mLine);
+          for (let i = index; i >= 0; i--) {
+            if (visible.has(rows[i].id)) { ui.mLine = rows[i].id; break; }
+          }
+          if (!visible.has(ui.mLine)) ui.mLine = model.visibleRows(rows)[0]?.n.id ?? null;
+        }
+        finishMutation(ui.mLine, null);
         return true;
       }
       case 'fold': case 'toggle-done': {
@@ -476,6 +527,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
       record();
     } else {
       composing = false;
+      lastComposedAt = Date.now();
       if (compositionElement === e.target) input(e);
       compositionElement = null;
       viewport();
@@ -485,7 +537,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
 
   function beforeInput(e) {
     if (!body() || !e.target.matches?.(editorSelector)) return;
-    if (composing || e.isComposing) return;
+    if (composing || e.isComposing || Date.now() - lastComposedAt < imeGuardMs) return;
     if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') {
       e.preventDefault();
       travel(e.inputType === 'historyUndo' ? 'undo' : 'redo');
@@ -529,6 +581,8 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
   function keydown(e) {
     if (!body()) return false;
     if (e.isComposing || e.keyCode === 229 || composing) return true;
+    // 部分安卓输入法在 compositionend 之后才把确认候选的回车送上来
+    if (e.key === 'Enter' && Date.now() - lastComposedAt < imeGuardMs) { e.preventDefault(); return true; }
     const key = e.key.toLowerCase();
     if (e.target.id === 'mDocFind') {
       if (key === 'enter') { e.preventDefault(); updateFind(ui.mFind?.query, e.shiftKey ? -1 : 1); }
@@ -607,7 +661,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
   function selectionChanged() {
     const element = document.activeElement;
     if (!body() || !element?.matches(lineSelector)) return;
-    const range = getTextSelection(element);
+    const range = getSelectionOffsets(element);
     if (range) cachedSelection = { id: lineId(element), ...range };
     refreshActive();
     viewport();

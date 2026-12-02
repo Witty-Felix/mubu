@@ -95,7 +95,7 @@ const walk = (dir, ext, out = []) => {
   for (const f of files) {
     if (f.endsWith('constants.js')) continue;
     const src = readFileSync(f, 'utf8');
-    for (const hex of ['#2F6BFF', '#FFF3B0']) {
+    for (const hex of ['#2E8B57', '#FFF3B0']) {
       if (src.includes(hex)) offenders.push(`${relative(SITE, f)}: ${hex}`);
     }
   }
