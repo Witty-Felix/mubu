@@ -1,26 +1,37 @@
+/* 同步器：状态机驱动。
+   业务规则：
+     - 只在状态 = READY 且 store 有 pending 时才能 push
+     - 409 时比对内容：内容一致采纳云端，否则进 CONFLICT
+     - 加载期间检测到本地冲突草稿直接进 CONFLICT（保留 draft）
+     - 老缓存 baseRev=null 用当前 rev 补传，不算冲突（commit 04cad9c 的修复）
+   这个模块对外只暴露 4 个函数：pull / schedule / recover / active。
+   所有"我现在能不能 push"的推断都在状态机里，不再散落在 push/load/recover 里。 */
+
 import * as store from './store.js';
 import { nid } from './model.js';
+import { createSyncMachine, STATE, ACTION } from './sync-machine.js';
 
 export function createSync(cloud, { currentUser, onExpired }) {
   let account = null;
-  let ready = false;
-  let sending = false;
   let loading = null;
   let timer = null;
+  const machine = createSyncMachine();
 
   const isCurrent = (user) => !!user && account === user && currentUser() === user;
 
   function failed(err) {
     if (err.status === 401) {
-      ready = false;
       onExpired();
+      machine.send(ACTION.LOGOUT);
     } else if (!store.hasConflict()) {
+      machine.send(ACTION.LOAD_FAIL);
       store.setStatus('offline');
     }
   }
 
   function schedule() {
-    if (!ready || !isCurrent(account) || !store.hasPending() || store.hasConflict()) return;
+    if (machine.state() !== STATE.READY) return;
+    if (!isCurrent(account) || !store.hasPending() || store.hasConflict()) return;
     clearTimeout(timer);
     timer = setTimeout(push, 900);
   }
@@ -29,15 +40,19 @@ export function createSync(cloud, { currentUser, onExpired }) {
     clearTimeout(timer);
     timer = null;
     const user = account;
-    if (!ready || !isCurrent(user) || sending || !store.hasPending() || store.hasConflict()) return;
+    if (machine.state() !== STATE.READY) return;
+    if (!isCurrent(user) || !store.hasPending() || store.hasConflict()) return;
     if (store.getBaseRev() === null) return;
 
-    sending = true;
-    const generation = store.getGeneration();
+    machine.send(ACTION.PUSH);
     store.setStatus('saving');
+    const generation = store.getGeneration();
     try {
       const result = await cloud.put(store.workspaceDoc(), store.getBaseRev());
-      if (isCurrent(user)) store.confirmPush(result.rev, generation);
+      if (isCurrent(user)) {
+        store.confirmPush(result.rev, generation);
+        machine.send(ACTION.PUSH_OK);
+      }
     } catch (err) {
       if (!isCurrent(user)) return;
       if (err.status === 409) {
@@ -45,12 +60,18 @@ export function createSync(cloud, { currentUser, onExpired }) {
         const remote = await cloud.state().catch(() => null);
         if (isCurrent(user) && remote && workspaceContent(store.workspaceDoc()) === workspaceContent(remote.doc)) {
           store.adoptWorkspace(remote.doc, remote.rev);
+          machine.send(ACTION.PUSH_OK);
           return;
         }
-        if (isCurrent(user)) store.retainConflict();
-      } else failed(err);
+        if (isCurrent(user)) {
+          store.retainConflict();
+          machine.send(ACTION.PUSH_CONFLICT);
+        }
+      } else {
+        machine.send(ACTION.PUSH_FAIL);
+        failed(err);
+      }
     } finally {
-      sending = false;
       if (generation !== store.getGeneration()) schedule();
     }
   }
@@ -67,9 +88,12 @@ export function createSync(cloud, { currentUser, onExpired }) {
   async function load(user) {
     clearTimeout(timer);
     account = user;
-    ready = false;
+    machine.send(ACTION.LOAD);
     store.useAccount(user.id);
-    if (store.hasConflict()) store.setStatus('conflict');
+    if (store.hasConflict()) {
+      store.setStatus('conflict');
+      machine.send(ACTION.PUSH_CONFLICT);
+    }
 
     let remote;
     try {
@@ -79,33 +103,41 @@ export function createSync(cloud, { currentUser, onExpired }) {
       return;
     }
     if (!isCurrent(user)) return;
-    ready = true;
 
     if (store.hasPending()) {
       const base = store.getBaseRev();
-      if (store.hasConflict()) { store.retainConflict(); return; }
+      if (store.hasConflict()) {
+        store.retainConflict();
+        machine.send(ACTION.PUSH_CONFLICT);  // 从 LOADING 进 CONFLICT
+        return;
+      }
       if (base !== null && base !== remote.rev) {
         // 基线落后但内容一致（多半只是「打开过」推了新时间戳）：直接采纳云端，别报冲突
         if (workspaceContent(store.workspaceDoc()) === workspaceContent(remote.doc)) {
           store.adoptWorkspace(remote.doc, remote.rev);
+          machine.send(ACTION.LOAD_OK);
           return;
         }
         store.retainConflict();
+        machine.send(ACTION.PUSH_CONFLICT);
         return;
       }
       if (base === null) store.adoptWorkspace(store.workspaceDoc(), remote.rev, true);
+      machine.send(ACTION.LOAD_OK);
       await push();
     } else if (remote.rev > 0) {
       store.adoptWorkspace(remote.doc, remote.rev);
+      machine.send(ACTION.LOAD_OK);
     } else {
       store.adoptWorkspace(store.workspaceDoc(), 0, true);
+      machine.send(ACTION.LOAD_OK);
       await push();
     }
   }
 
   async function recover() {
     const user = account;
-    if (!isCurrent(user) || !store.hasConflict()) return null;
+    if (!isCurrent(user) || machine.state() !== STATE.CONFLICT) return null;
     let remote;
     try {
       remote = await cloud.state();
@@ -113,17 +145,23 @@ export function createSync(cloud, { currentUser, onExpired }) {
       if (isCurrent(user)) failed(err);
       throw err;
     }
-    if (!isCurrent(user) || !store.hasConflict()) return null;
+    if (!isCurrent(user) || machine.state() !== STATE.CONFLICT) return null;
 
     // 请求期间仍可编辑，合并时取最新的本机草稿。
     const { doc, count, firstId } = recoverCopies(store.workspaceDoc(), remote.doc);
-    ready = true;
     store.adoptWorkspace(doc, remote.rev, count > 0);
+    machine.send(ACTION.RECOVERED);
     if (count > 0) void push();
     return { count, firstId };
   }
 
-  return { pull, schedule, recover, active: () => isCurrent(account), ready: () => ready && isCurrent(account) };
+  return {
+    pull, schedule, recover,
+    active: () => isCurrent(account),
+    ready: () => machine.state() === STATE.READY && isCurrent(account),
+    /** 调试/测试用 */
+    _machine: machine,
+  };
 }
 
 function canonical(value) {
