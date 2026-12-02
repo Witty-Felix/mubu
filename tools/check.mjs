@@ -88,19 +88,23 @@ const walk = (dir, ext, out = []) => {
   else ok(`写接口头一致（${WRITE_HEADER}）`);
 }
 
-/* 5. 色板只允许定义一次（防止两套「字色」导致行为不一致） */
+/* 5. 色板只允许定义一次（防止两套「字色」导致行为不一致）
+   从 constants.js 里把所有十六进制色值读出来，逐个在其它 JS 里查。
+   以前只硬查两个色号，mobile-editor 里写死 #FFD84D 完全没被拦住。 */
 {
+  const palette = readFileSync(join(SITE, 'js', 'constants.js'), 'utf8')
+    .match(/#[0-9A-Fa-f]{6}/g) || [];
   const files = walk(join(SITE, 'js'), '.js');
   const offenders = [];
   for (const f of files) {
     if (f.endsWith('constants.js')) continue;
     const src = readFileSync(f, 'utf8');
-    for (const hex of ['#2E8B57', '#FFF3B0']) {
-      if (src.includes(hex)) offenders.push(`${relative(SITE, f)}: ${hex}`);
+    for (const hex of palette) {
+      if (src.toLowerCase().includes(hex.toLowerCase())) offenders.push(`${relative(SITE, f)}: ${hex}`);
     }
   }
   if (offenders.length) bad('颜色常量散落在 constants.js 之外', offenders.join(', '));
-  else ok('色板只在 constants.js 定义');
+  else ok(`色板只在 constants.js 定义（${palette.length} 个色号未外泄）`);
 }
 
 console.log(`\n${failures ? failures + ' 项失败' : '全部通过'}`);

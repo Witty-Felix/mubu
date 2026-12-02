@@ -1,5 +1,5 @@
 import { mkOutline } from './model.js';
-import { DEFAULT_MARK } from './constants.js';
+import { DEFAULT_MARK, TEXT_COLORS } from './constants.js';
 
 /** 首次打开时的示例数据：id 固定，便于分享链接 */
 const now = Date.now();
@@ -58,7 +58,7 @@ const DOC_REVIEW = mkOutline([
   [1, '美娟'],
   [1, '柯安'],
 ]);
-flags(DOC_REVIEW, { 5: { style: 0 }, 6: { color: '#D64545' } });
+flags(DOC_REVIEW, { 5: { style: 0 }, 6: { color: TEXT_COLORS[2] } });
 
 const DOC_BOOK = mkOutline([
   [0, '两个系统'],

@@ -11,6 +11,9 @@
     "test:smoke": "node tools/tests/smoke.mjs",
     "test:mobile": "node tools/tests/mobile-edit.mjs",
     "test:sync": "node --test tools/tests/sync-conflict.mjs",
+    "test:pixel": "node prototype/diff-mobile-edit.mjs",
+    "test:accept": "node prototype/accept.mjs",
+    "proto:serve": "node prototype/serve-mobile-edit.mjs",
     "deploy": "bash site/deploy.sh"
   }
 }

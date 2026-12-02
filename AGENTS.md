@@ -2,7 +2,8 @@
 
 - `site/` —— 线上网站（无构建，原生 ES 模块 + CSS）。`site/js/app.js` 是启动/路由/渲染入口，同步在 `site/js/sync.js`，手机编辑交互在 `site/js/mobile-editor.js`，行内格式在 `site/js/rich-text.js`，视图在 `site/js/views/`，手机与桌面是两套壳。
 - `server/` —— `/api/*` 后端（Node + Postgres），部署拓扑见下方 Deploy。
-- `prototype/mubu-app.html` —— 界面原型，改 UI 前先看它。
+- `prototype/mobile-edit/index.html` —— **手机端改字的准绳**。改 `mobile-editor.js` 或 `css/mobile.css` 之前先读它：点哪改哪、没底纹没方框、工具栏等键盘落定、高亮只盖字。改完用 `npm run proto:serve` + `npm run test:pixel`（与原型逐项比对计算样式，要求 0 偏差）和 `npm run test:accept`（按原型 20 条判据验收）确认，别只靠肉眼。
+- `prototype/mubu-app.html` —— 桌面界面原型，改桌面 UI 前先看它。
 
 ## 命令
 
