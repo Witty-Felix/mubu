@@ -35,18 +35,30 @@ export function outlineHTML(ol, opt = {}) {
       + (ui.selLine === n.id ? ' sel' : '');
 
     let guides = '';
-    for (let g = 0; g < d; g++) guides += `<i style="left:calc(${g} * var(--ind) + 7px)"></i>`;
+    // 手机端每层一根竖线：下一行不再延续这一层时先画半截，渲染后由 fixGuides 续到下一个圆点
+    const nextRow = opt.mobile ? rows[k + 1] : null;
+    for (let g = 0; g < d; g++) {
+      const cont = nextRow ? nextRow.n.level - base > g : false;
+      guides += opt.mobile
+        ? `<i${cont ? '' : ' data-last="1"'} style="left:calc(${g} * var(--ind) + 7px);height:${cont ? '100%' : '50%'}"></i>`
+        : `<i style="left:calc(${g} * var(--ind) + 7px)"></i>`;
+    }
 
     const showDesc = n.desc || ui.descEdit === i;
     const expanded = !n.collapsed || !!opt.reveal?.has(n.id);
     const fold = !withKids ? '' : opt.mobile
       ? `<button type="button" class="caret" data-act="fold" data-i="${i}" aria-expanded="${expanded}" aria-label="${expanded ? '折叠子主题' : '展开子主题'}"><i></i></button>`
       : `<span class="caret" data-act="fold" data-i="${i}"><i></i></span>`;
-    const bullet = '<i class="rg"></i><i class="dot"></i><i class="chk"></i>';
-    const bulletAct = n.todo ? 'toggle-done' : withKids && !opt.mobile ? 'fold' : 'none';
-    const bulletHTML = opt.mobile && n.todo
-      ? `<button type="button" class="bul" data-act="toggle-done" data-i="${i}" role="checkbox" aria-label="待办" aria-checked="${!!n.done}">${bullet}</button>`
-      : `<span class="bul" data-act="${bulletAct}" data-i="${i}">${bullet}</span>`;
+    /* 手机端照原型：圆点始终在，待办再多一个独立方框（方框本身是勾选按钮） */
+    const dot = '<i class="rg"></i><i class="dot"></i>';
+    const tick = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.4 8.35 2.4 2.4 5-5.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    let bulletHTML;
+    if (opt.mobile) {
+      bulletHTML = `<span class="bul">${dot}</span>`
+        + (n.todo ? `<button type="button" class="chk" data-act="toggle-done" data-i="${i}" role="checkbox" aria-label="待办" aria-checked="${!!n.done}">${tick}</button>` : '');
+    } else {
+      bulletHTML = `<span class="bul" data-act="${n.todo ? 'toggle-done' : withKids ? 'fold' : 'none'}" data-i="${i}">${dot}<i class="chk"></i></span>`;
+    }
 
     return `<div class="${cls}" data-nid="${n.id}" data-idx="${i}" data-lv="${n.level}"`
       + ` data-style="${n.style == null ? 3 : n.style}" data-self-end="${lastKid[k]}"`
@@ -73,7 +85,32 @@ export function outlineHTML(ol, opt = {}) {
 export function fixGuides(root = document) {
   root.querySelectorAll('.ol').forEach(olEl => {
     const rows = Array.from(olEl.children);
+    const mobile = olEl.classList.contains('mi-ol');
+    const dotCenter = (row) => {
+      for (const mark of row.querySelectorAll('.dot, .chk, .bul')) {
+        const box = mark.getBoundingClientRect();
+        if (box.height) return box.top + box.height / 2;
+      }
+      const box = row.getBoundingClientRect();
+      const lh = parseFloat(getComputedStyle(row).getPropertyValue('--lh')) || box.height;
+      return box.top + lh / 2;
+    };
     rows.forEach((r, i) => {
+      if (mobile && r.classList.contains('ln')) {
+        const level = +r.dataset.lv;
+        const next = rows[i + 1];
+        r.querySelectorAll('.gd i[data-last]').forEach((mark, k) => {
+          /* 下一行正好回到这一层：线收到下一个圆点，两端留白一致 */
+          if (!next || +next.dataset.lv !== k || level <= k) return;
+          let parent = null;
+          for (let j = i; j >= 0; j--) if (+rows[j].dataset.lv === k) { parent = rows[j]; break; }
+          if (!parent) return;
+          const gap = parent.getBoundingClientRect().bottom - dotCenter(parent);
+          const end = dotCenter(next) - gap;
+          const height = Math.round(end - r.getBoundingClientRect().top);
+          if (height > 0) mark.style.height = `${height}px`;
+        });
+      }
       if (!r.classList.contains('has-kids') || r.classList.contains('folded')) {
         r.style.removeProperty('--self-h');
         return;

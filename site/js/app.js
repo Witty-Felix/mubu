@@ -150,6 +150,7 @@ function render() {
     root.innerHTML = mobileHTML(route) + (ui.search ? searchHTML() : '');
     afterRender(route);
     mobileEditor.mount();
+    mobileEditor.wire();
     return;
   }
 
@@ -980,6 +981,7 @@ document.addEventListener('submit', async (e) => {
     const { user } = session.mode === 'register'
       ? await cloud.register(session.email, password)
       : await cloud.login(session.email, password);
+    if (!user) throw new Error('服务器没有返回账号信息');
     session.user = user;
     session.busy = false;
     session.error = '';

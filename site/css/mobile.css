@@ -105,7 +105,7 @@
 }
 .mi-dock .add:active{transform:scale(.95);background:#000;}
 
-/* 编辑页 */
+/* 编辑页：正文常驻可改，工具栏等键盘落定再浮上来 */
 .mi-doc{display:flex;flex-direction:column;height:100%;background:#fff;color:#111216;}
 .mi-bar{flex:0 0 auto;height:44px;display:flex;align-items:center;gap:1px;padding:0 7px;}
 .mi-ib{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;color:#3E3F47;}
@@ -119,68 +119,117 @@
 .mi-toggle.on{background:#17181D;color:#fff;}
 .mi-doc-body{
   flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
-  overflow-x:clip;padding:4px 15px 6px;scrollbar-width:none;
+  overflow-x:clip;padding:4px 15px calc(var(--mi-kb,0px) + 46px + 18px);
+  scrollbar-width:none;overscroll-behavior:contain;
 }
 .mi-doc-body::-webkit-scrollbar{display:none;}
 .mi-title{
-  font-size:19px;font-weight:700;line-height:1.36;letter-spacing:-.012em;color:#111216;
-  outline:none;padding:3px 0 10px;
+  font-size:28px;line-height:1.34;font-weight:400;letter-spacing:-.01em;color:#141519;
+  outline:none;margin:2px 0 16px;padding:0 20px 0 7px;caret-color:#111216;
 }
 .mi-title:empty::before{content:"无标题";color:#C9CAD1;}
-.mi-ol{--ind:17px;--lh:25px;margin-top:0;}
-.mi-ol .ln[data-lv="0"]{margin-top:11px;}
+/* 行：--lh 是行高，竖线和圆点都按它对齐；字号只由样式决定，跟缩进层级无关 */
+.mi-ol{--ind:28px;--lh:30px;margin-top:0;padding-bottom:8px;}
+/* 只补桌面没给的三处：上下留白、去 min-height、缩进仍走 outline.css 的 --d × --ind */
+.mi-ol .ln{min-height:0;padding-top:3px;padding-bottom:3px;}
+.mi-ol .ln[data-lv="0"]{margin-top:14px;}
 .mi-ol > .ln:first-child{margin-top:0;}
-.mi-ol .tx{font-size:13.4px;color:#2B2C33;padding:0 3px 0 2px;}
-.mi-ol .ln[data-lv="0"][data-style="3"] .tx{font-size:14.4px;font-weight:600;color:#141519;}
-.mi-ol .ln-body{padding-right:13px;}
-.mi-ol .gd i,
-.mi-ol .ln.has-kids:not(.folded)::after{background:#EFEFF4;}
+.mi-ol .tx{
+  font-size:18px;line-height:var(--lh);color:#25262C;
+  padding:0 20px 0 0;min-height:var(--lh);border-radius:0;
+}
+.mi-ol .ln[data-style="3"]{--lh:30px;}
+.mi-ol .ln[data-style="3"] .tx{font-size:18px;font-weight:400;color:#25262C;}
+.mi-ol .ln[data-style="2"]{--lh:34px;}
+.mi-ol .ln[data-style="2"] .tx{font-size:23px;font-weight:500;color:#141519;}
+.mi-ol .ln[data-style="1"]{--lh:37px;}
+.mi-ol .ln[data-style="1"] .tx{font-size:25px;font-weight:500;color:#141519;}
+.mi-ol .ln[data-style="0"]{--lh:40px;}
+.mi-ol .ln[data-style="0"] .tx{font-size:28px;font-weight:500;color:#111216;}
+/* 完成态压过任何档位：整体变浅 + 一条删除线 */
+.mi-ol .ln.done .tx{color:#B4B5BD;text-decoration:line-through;text-decoration-color:#C9CAD3;}
+.mi-ol .ln-body{padding-right:0;}
+/* 竖线只由 .gd i 画：桌面那段 ::after 会按块尾算长度，越过最后一个圆点 */
+.mi-ol .gd i{background:#EFEFF4;}
+.mi-ol .ln.has-kids:not(.folded)::after{display:none;}
+/* 圆点：5px；顶层更深，其余统一浅一档（与原型一致，不随层级再变）。
+   选择器带 .mi-ol 两级，确保压过 outline.css 的 .ln.done .dot / .ln[data-lv="0"] .dot */
+.mi-ol .ln .dot{width:5px;height:5px;background:#A6A7AF;}
+.mi-ol .ln[data-lv="0"] .dot{background:#8C8D95;}
+.mi-ol .ln.folded .dot{background:#7E7F89;}
+.mi-ol .ln.done .dot{background:#D6D7DE;}
+/* 折叠底盘：20px 圆，只折叠时出现；色值按原型 #ECEDF2（桌面是 #EDEDF2） */
+.mi-ol .rg{width:20px;height:20px;background:#ECEDF2;}
+.mi-ol .ln.has-kids.folded .bul .rg{opacity:1;}
+.mi-ol .bul{flex:0 0 20px;width:20px;height:var(--lh);}
+/* 待办：圆点后面跟一个独立方框，两个都在（桌面是把圆点换成方框） */
+.mi-ol .ln.todo .dot{display:block;}
+.mi-ol .ln.todo .chk{
+  display:grid;flex:0 0 15px;width:15px;height:var(--lh);margin-right:6px;
+  background:transparent;box-shadow:none;border-radius:0;position:relative;
+}
+.mi-ol .ln.todo .chk::before{
+  content:"";width:15px;height:15px;border-radius:3.5px;
+  background:#fff;box-shadow:inset 0 0 0 1.5px #C3C4CE;
+}
+.mi-ol .ln.todo .chk svg{
+  position:absolute;inset:0;width:15px;height:15px;margin:auto;color:#C3C4CE;opacity:0;
+}
+.mi-ol .ln.todo.done .chk::before{background:#fff;box-shadow:inset 0 0 0 1.5px #D3D4DC;}
+.mi-ol .ln.todo.done .chk svg{opacity:1;color:#D3D4DC;}
+.mi-ol .ln.todo .chk::after{content:none;}
 .mi-ol .handle{display:none;}
-.mi-ol .caret{left:auto;right:0;top:50%;width:16px;height:16px;background:transparent;opacity:1;}
-.mi-ol .caret i{border-top-color:#CFD0D8;border-top-width:4.4px;border-left-width:3.4px;border-right-width:3.4px;}
+/* 右侧折叠箭头：26px 热区，竖直方向盖住整行 */
+.mi-ol .caret{left:auto;right:-2px;top:0;transform:none;width:26px;height:var(--lh);background:transparent;opacity:1;}
+.mi-ol .caret i{border-top-color:#C2C3CB;border-top-width:4.6px;border-left-width:3.7px;border-right-width:3.7px;}
 
-/* 格式栏（贴键盘那一排） */
-.mi-fmt{
-  flex:0 0 auto;display:flex;align-items:center;gap:0;
-  height:40px;padding:0 7px;border-top:1px solid #F0F0F4;background:#fff;
+/* 工具栏：只有一行，多了往右翻；默认在屏外，键盘落定才滑上来 */
+.mi-toolbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:60;background:#fff;
+  transform:translateY(100%);
+  transition:transform .3s cubic-bezier(.22,.61,.28,1);
+  will-change:transform;box-shadow:0 -1px 0 #EEEEF2;
 }
-.mi-fmt button{
-  width:31px;height:28px;border-radius:7px;display:grid;place-items:center;
-  color:#3C3D45;font-size:12.5px;line-height:1;
+/* 兜住工具栏和键盘之间那条缝：键盘高度量偏了也不会露出正文 */
+.mi-toolbar::after{content:"";position:absolute;left:0;right:0;top:100%;height:70vh;background:#fff;}
+.mi-toolbar.up{transform:translateY(calc(-1 * var(--mi-kb,0px)));}
+.mi-row{display:flex;align-items:center;height:46px;padding-left:8px;border-top:1px solid #F0F0F4;}
+.mi-tools{
+  flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:4px;padding-right:18px;
+  height:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;touch-action:pan-x;
+  -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 18px),transparent 100%);
+  mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 18px),transparent 100%);
 }
-.mi-fmt button:active{background:#F4F4F7;}
-.mi-fmt button.on{background:#17181D;color:#fff;}
-.mi-fmt .sep{width:1px;height:16px;background:#ECECF0;margin:0 5px;flex:0 0 auto;}
-.mi-fmt .bd{font-weight:800;font-family:Georgia,"Times New Roman",serif;}
-.mi-fmt .it{font-style:italic;font-family:Georgia,"Times New Roman",serif;font-weight:600;}
-.mi-fmt .un{text-decoration:underline;text-underline-offset:2px;}
-.mi-fmt .st{text-decoration:line-through;}
-.mi-fmt .hl{position:relative;}
-.mi-fmt .hl::after{
-  content:"";position:absolute;left:7px;right:7px;bottom:5px;height:2.5px;
-  border-radius:2px;background:#FFD84D;
+.mi-tools::-webkit-scrollbar{display:none;}
+.mi-row button{
+  flex:0 0 auto;width:36px;height:32px;border-radius:9px;display:grid;place-items:center;
+  color:#3C3D45;font-size:14px;line-height:1;
 }
-.mi-fmt .co{font-weight:700;position:relative;}
-.mi-fmt .co::after{
-  content:"";position:absolute;left:8px;right:8px;bottom:5px;height:2.5px;
-  border-radius:2px;background:var(--c,#D64545);
+.mi-row button:active{background:#F3F3F7;}
+.mi-row button.on,.mi-row button[aria-pressed="true"]{background:#17181D;color:#fff;}
+.mi-row .sep{width:1px;height:16px;background:#ECECF0;margin:0 5px;flex:0 0 auto;}
+.mi-row .bd{font-weight:800;font-family:Georgia,"Times New Roman",serif;}
+.mi-row .it{font-style:italic;font-family:Georgia,"Times New Roman",serif;font-weight:600;}
+.mi-row .un{text-decoration:underline;text-underline-offset:2px;}
+.mi-row .st{text-decoration:line-through;}
+.mi-row .hl i{
+  display:block;width:17px;height:8px;border-radius:2.5px;
+  background:var(--hl,#FFD84D);transform:rotate(-18deg);
+  box-shadow:0 0 0 1px rgba(17,18,22,.08);
 }
-
-/* 结构栏 */
-.mi-ops{
-  flex:0 0 auto;display:flex;align-items:center;gap:5px;
-  height:46px;padding:0 8px 3px;background:#FBFBFD;border-top:1px solid #F1F1F5;
+.mi-row .co{font-weight:700;position:relative;}
+.mi-row .co::after{
+  content:"";position:absolute;left:9px;right:9px;bottom:6px;height:3px;border-radius:2px;
+  background:var(--c,#D64545);
 }
-.mi-ops button{
-  width:34px;height:30px;border-radius:8px;display:grid;place-items:center;
-  color:#4A4B53;background:#F1F1F5;
-}
-.mi-ops button:active{background:#E7E7EE;}
-.mi-ops button svg{width:15px;height:15px;}
-.mi-ops .grow{flex:1 1 auto;}
-.mi-ops .pri{
-  width:auto;padding:0 15px;background:#17181D;color:#fff;
-  font-size:11.5px;font-weight:500;
+.mi-row button:disabled{color:#C9CAD3;}
+.mi-row button:disabled .hl i{opacity:.4;}
+/* 缩进这一对钉在最右边，翻工具栏不会把它带走 */
+.mi-pinned{
+  flex:0 0 auto;display:flex;align-items:center;gap:2px;
+  height:100%;padding:0 8px 0 6px;background:#fff;
+  box-shadow:-10px 0 12px -10px rgba(17,18,22,.16);
 }
 
 /* 导图模式 */
@@ -313,25 +362,14 @@
 /* 文档页整屏白底 */
 .mi--doc{background:#fff;}
 
-/* 文档顶栏的同步状态 */
-.mi-sync{font-size:10.5px;color:#B4B5BC;margin-right:4px;}
-
-/* ---------- 文档编辑：阅读 / 编辑双态 ---------- */
-/* 软键盘弹出时用 visualViewport 的可见高度，保证工具栏贴在键盘上沿 */
-.mi--doc{height:calc(100% - var(--mi-keyboard-inset,0px));}
-.mi--reading .mi-title{padding-bottom:12px;}
+/* ---------- 文档编辑：正文常驻可改 ---------- */
+/* 壳固定到布局视口，键盘只改工具栏位置与正文底部留白，正文区高度不变 */
+.mi--doc{height:100%;}
+/* 正文根字号按原型给 16px：壳里其它地方仍是 13px 的小字号排版 */
+.mi--doc .mi-doc{font-size:16px;}
 .mi-ol .tx:focus-visible,.mi-title:focus-visible,.tx-desc:focus-visible{outline:none;}
-.mi--reading .mi-doc-body{padding-bottom:calc(18px + env(safe-area-inset-bottom,0));}
-.mi--editing .mi-doc-body{padding-bottom:10px;}
 
-/* 顶栏「编辑」入口 */
-.mi-edit{
-  height:29px;padding:0 12px 0 9px;border-radius:15px;background:#17181D;color:#fff;
-  font-size:11.5px;font-weight:500;display:inline-flex;align-items:center;gap:4px;
-}
-.mi-edit:active{background:#000;}
-.mi-ib:disabled,.mi-edit:disabled,.mi-fmt button:disabled,.mi-ops button:disabled,
-.mi-doc-panel button:disabled{opacity:.32;}
+.mi-ib:disabled,.mi-doc-panel button:disabled{opacity:.32;}
 .mi-flip-x{transform:scaleX(-1);}
 .mi-flip-y{display:inline-flex;transform:scaleY(-1);}
 
@@ -356,25 +394,17 @@
 ::highlight(mubu-find-current){background:#FFD24D;color:#111216;}
 .ln.m-find-current .tx{text-decoration:underline;text-decoration-color:#E3A008;text-underline-offset:3px;}
 
-/* 行内操作热区：视觉不变，点击区域放大 */
-.mi-ol .caret{
-  right:-4px;width:34px;height:max(34px,var(--lh));opacity:1;
-}
-.mi-ol .caret i{border-top-width:4.4px;border-left-width:3.4px;border-right-width:3.4px;}
-.mi-ol .bul{
-  width:28px;height:max(32px,var(--lh));display:grid;place-items:center;
-}
-.mi-ol .ln.m-active{background:rgba(17,18,22,.035);border-radius:6px;}
-.mi-ol .ln.m-active .tx{color:#111216;}
-.mi--reading .mi-ol .tx{cursor:text;}
+/* 行内编辑手势：正文可点，视觉与原型一致（热区靠 .bul/.caret 自身的宽高撑开） */
+.mi--doc .mi-ol .tx{cursor:text;}
 
-/* 行内面板：贴在格式栏上方 */
+/* 行内面板：贴在工具栏上方，不挤压正文 */
 .mi-doc-panel{
-  flex:0 0 auto;max-height:44dvh;overflow-y:auto;
-  padding:10px 12px 12px;border-top:1px solid #EFEFF3;background:#FCFCFD;
-  animation:miPanelIn .16s ease;
+  position:fixed;left:0;right:0;bottom:0;z-index:59;
+  max-height:44dvh;overflow-y:auto;
+  padding:11px 12px 12px;border-top:1px solid #EFEFF3;background:#FCFCFD;
+  transform:translateY(calc(-1 * var(--mi-kb,0px) - 46px));
+  transition:transform .3s cubic-bezier(.22,.61,.28,1),opacity .2s linear;
 }
-@keyframes miPanelIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 .mi-doc-panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;}
 .mi-doc-panel-head b{font-size:12px;font-weight:600;color:#17181C;letter-spacing:-.005em;}
 .mi-doc-panel-head .mi-ib{width:28px;height:28px;}
@@ -399,5 +429,7 @@
   display:inline-flex;align-items:center;gap:5px;
 }
 .mi-panel-choices button[aria-pressed="true"]{background:#17181D;color:#fff;}
+/* 样式档位按钮：四个字母等宽，一眼比得出档位 */
+.mi-panel-choices button.mi-st{min-width:54px;justify-content:center;font-weight:600;letter-spacing:.02em;}
 .mi-panel-choices button.danger{color:#B23A3A;background:#FBEFEF;}
 .mi-panel-choices button svg{width:14px;height:14px;}

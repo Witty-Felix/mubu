@@ -56,7 +56,7 @@ export function createSync(cloud, { currentUser, onExpired }) {
   }
 
   function pull(user) {
-    if (loading?.user === user) return loading.promise;
+    if (loading && user && loading.user === user) return loading.promise;
     const promise = load(user).finally(() => {
       if (loading?.promise === promise) loading = null;
     });

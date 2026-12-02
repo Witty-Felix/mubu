@@ -1,4 +1,4 @@
-/* 手机编辑主流程回归：阅读/编辑、拆分、撤销、选区排版、输入法、待办、查找、粘贴、重排、折叠、冲突提示
+/* 手机编辑主流程回归：点字即改、拆分、撤销、选区排版、输入法、待办、查找、粘贴、重排、折叠、冲突提示
    用法：node tools/tests/mobile-edit.mjs [http://127.0.0.1:5173] */
 import { launch, sleep, checker } from '../cdp.mjs';
 
@@ -30,32 +30,170 @@ const select = (index, from, to) => ev(`(() => {
   const s = getSelection(); s.removeAllRanges(); s.addRange(r);
   return s.toString();
 })()`);
+/** 点某一行的第 ch 个字符，模拟真实落点 */
+const tapChar = async (index, ch) => {
+  const box = await ev(`(() => {
+    const tx = document.querySelectorAll('.mi-ol .tx')[${index}];
+    if (!tx) return null;
+    const walker = document.createTreeWalker(tx, NodeFilter.SHOW_TEXT);
+    let node, acc = 0;
+    while ((node = walker.nextNode())) {
+      const len = node.data.length;
+      if (acc + len > ${ch}) {
+        const r = document.createRange();
+        r.setStart(node, ${ch} - acc);
+        r.setEnd(node, ${ch} - acc + 1);
+        const b = r.getBoundingClientRect();
+        return { x: b.left + 1, y: b.top + b.height / 2 };
+      }
+      acc += len;
+    }
+    return null;
+  })()`);
+  if (!box) throw new Error('取不到字符坐标');
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await b.send('Input.dispatchMouseEvent', { type, x: box.x, y: box.y, button: 'left', clickCount: 1 });
+    await sleep(30);
+  }
+  await sleep(600);
+};
 
 await b.goto('/doc/d7');
 await sleep(300);
 
-/* 1. 阅读态：无编辑栏，标题不可编辑 */
-check('初始为阅读态', await ev(`document.querySelector('.mi--reading') !== null`), true);
-check('阅读态没有格式栏', await ev(`!!document.querySelector('.mi-fmt')`), false);
-check('阅读态标题不可编辑', await ev(`document.querySelector('.mi-title').getAttribute('contenteditable')`), 'false');
-check('阅读态有编辑入口', await ev(`!!document.querySelector('[data-act="m-edit"]')`), true);
+/* 1. 默认就是编辑态：点字即改，没有「编辑」按钮，工具栏默认在屏外 */
+check('默认没有阅读态外壳', await ev(`document.querySelector('.mi--reading') === null`), true);
+check('默认没有「编辑」按钮', await ev(`!!document.querySelector('[data-act="m-edit"]')`), false);
+check('标题天生可改', await ev(`document.querySelector('.mi-title').getAttribute('contenteditable')`), 'true');
+check('正文天生可改', await ev(`[...document.querySelectorAll('.mi-ol .tx')].every(el => el.isContentEditable)`), true);
+check('初始工具栏在屏外', await ev(`(() => {
+  const bar = document.querySelector('.mi-toolbar');
+  return { up: bar.classList.contains('up'), hidden: Math.round(bar.getBoundingClientRect().top) >= innerHeight - 1 };
+})()`), { up: false, hidden: true });
+check('工具栏只有一行', await ev(`Math.round(document.querySelector('.mi-toolbar .mi-row').getBoundingClientRect().height)`), 46);
+check('工具栏多了往右翻', await ev(`(() => {
+  const r = document.querySelector('.mi-tools');
+  return r.scrollWidth > r.clientWidth;
+})()`), true);
+check('缩进那一对钉在右边', await ev(`(() => {
+  const pinned = document.querySelector('.mi-pinned');
+  const scroll = document.querySelector('.mi-tools');
+  const before = Math.round(pinned.getBoundingClientRect().right);
+  scroll.scrollLeft = 240;
+  const after = Math.round(pinned.getBoundingClientRect().right);
+  scroll.scrollLeft = 0;
+  return before === after && before >= 390 - 12;
+})()`), true);
 
-/* 2. 进入编辑：底部两栏出现；软键盘高度变量可驱动布局 */
-await tap('[data-act="m-edit"]');
-check('进入编辑态', await ev(`document.querySelector('.mi--editing') !== null`), true);
-check('编辑态有格式栏', await ev(`!!document.querySelector('.mi-fmt')`), true);
-check('编辑态点完成可退出', await ev(`!!document.querySelector('[data-act="m-blur"]')`), true);
-check('键盘占位可缩短编辑区', await ev(`(() => {
-  const el = document.querySelector('.mi--doc');
-  const base = Math.round(el.getBoundingClientRect().height);
-  el.style.setProperty('--mi-keyboard-inset', '300px');
-  const shrunk = Math.round(el.getBoundingClientRect().height);
-  el.style.removeProperty('--mi-keyboard-inset');
-  return base - shrunk;
-})()`), 300);
+/* 2. 排版：字号按样式档位走，与缩进层级无关 */
+check('标题 28px 且不是粗体', await ev(`(() => {
+  const s = getComputedStyle(document.querySelector('.mi-title'));
+  return { size: s.fontSize, weight: s.fontWeight };
+})()`), { size: '28px', weight: '400' });
+check('正文 18px / 常规', await ev(`(() => {
+  const s = getComputedStyle(document.querySelector('.mi-ol .ln[data-style="3"] .tx'));
+  return { size: s.fontSize, weight: s.fontWeight };
+})()`), { size: '18px', weight: '400' });
+check('H3：23px / 中等字重', await ev(`(() => {
+  /* 夹具里不一定有 H3 行，先临时把第一行换成 H3 量一次再恢复 */
+  const ln = document.querySelector('.mi-ol .ln');
+  const before = ln.dataset.style;
+  ln.dataset.style = '2';
+  const s = getComputedStyle(ln.querySelector('.tx'));
+  const out = { size: s.fontSize, weight: s.fontWeight };
+  ln.dataset.style = before;
+  return out;
+})()`), { size: '23px', weight: '500' });
 
-/* 3. 句中回车：后半句成为同级主题，子主题改挂到后半句 */
+/* 2b. 层级竖线：每层一根；末段只画半截，且两端留白一样 */
+check('竖线是 1px 且有末段', await ev(`(() => {
+  const lines = [...document.querySelectorAll('.mi-ol .gd i')];
+  const half = lines.filter(el => el.hasAttribute('data-last')).length;
+  return { w: lines.length ? getComputedStyle(lines[0]).width : '0', half: half > 0, total: lines.length > 0 };
+})()`), { w: '1px', half: true, total: true });
+check('竖线两端留白一致', await ev(`(() => {
+  const rows = [...document.querySelectorAll('.mi-ol .ln')];
+  const dotY = (ln) => { const r = ln.querySelector('.dot').getBoundingClientRect(); return r.top + r.height / 2; };
+  const gaps = [];
+  rows.forEach((ln, i) => {
+    const next = rows[i + 1];
+    [...ln.querySelectorAll('.gd i')].forEach((el, k) => {
+      if (!el.hasAttribute('data-last') || !next || +next.dataset.lv !== k) return;
+      let parent = null;
+      for (let j = i; j >= 0; j--) if (+rows[j].dataset.lv === k) { parent = rows[j]; break; }
+      if (!parent) return;
+      const top = parent.getBoundingClientRect().bottom - dotY(parent);
+      const bottom = dotY(next) - el.getBoundingClientRect().bottom;
+      gaps.push(Math.round(bottom - top));
+    });
+  });
+  return gaps.length > 0 && gaps.every(g => Math.abs(g) <= 1);
+})()`), true);
+
+/* 2c. 待办行的样式：圆点 + 方框同时在（按原型结构，方框只在待办行才渲染） */
+await ev(`document.querySelectorAll('.mi-ol .tx')[0].focus()`);
+await sleep(300);
+await ev(`document.querySelector('[data-act="m-todo"]').click()`);
+await sleep(400);
+check('待办行 = 圆点 + 方框', await ev(`(() => {
+  const ln = document.querySelector('.mi-ol .ln.todo');
+  if (!ln) return { missing: true };
+  const dot = getComputedStyle(ln.querySelector('.dot'));
+  const chk = getComputedStyle(ln.querySelector('.chk'));
+  const dotBox = ln.querySelector('.dot').getBoundingClientRect();
+  const chkBox = ln.querySelector('.chk').getBoundingClientRect();
+  return {
+    dot: dot.display !== 'none' && Math.round(dotBox.width) === 5,
+    box: chk.display !== 'none' && Math.round(chkBox.width) === 15,
+    apart: chkBox.left >= dotBox.right,
+  };
+})()`), { dot: true, box: true, apart: true });
+await ev(`document.querySelector('[data-act="m-todo"]').click()`);
+await sleep(300);
+
+/* 3. 点字直接编辑：无底纹、无方框，工具栏慢半拍浮上来 */
 const before = await rows();
+const bodyHeight = await ev(`document.querySelector('.mi-doc-body').clientHeight`);
+const focusAt = await ev(`(() => { window.__t = { focus: 0, up: 0 };
+  document.addEventListener('focusin', () => { if (!window.__t.focus) window.__t.focus = performance.now(); }, true);
+  new MutationObserver(() => { if (!window.__t.up && document.querySelector('.mi-toolbar').classList.contains('up')) window.__t.up = performance.now(); })
+    .observe(document.querySelector('.mi-toolbar'), { attributes: true, attributeFilter: ['class'] });
+  return true; })()`);
+await tapChar(0, 2);
+check('落点是被点的那一行', await ev(`document.activeElement === document.querySelectorAll('.mi-ol .tx')[0]`), true);
+check('工具栏浮上来了', await ev(`document.querySelector('.mi-toolbar').classList.contains('up')`), true);
+check('工具栏比落点晚 100–400ms 才浮出', await ev(`(() => {
+  const d = Math.round(window.__t.up - window.__t.focus);
+  return d >= 100 && d <= 400;
+})()`), true);
+check('被编辑的行没有底纹', await ev(`getComputedStyle(document.querySelectorAll('.mi-ol .ln')[0]).backgroundColor`), 'rgba(0, 0, 0, 0)');
+check('编辑中的行没有方框', await ev(`(() => {
+  const s = getComputedStyle(document.querySelectorAll('.mi-ol .tx')[0]);
+  return { outline: s.outlineStyle, shadow: s.boxShadow, border: s.borderStyle };
+})()`), { outline: 'none', shadow: 'none', border: 'none' });
+check('键盘弹起后正文区高度没变（不重排）', await ev(`document.querySelector('.mi-doc-body').clientHeight`), bodyHeight);
+check('没有「完成」按钮', await ev(`!!document.querySelector('[data-act="m-blur"]')`), false);
+
+/* 3b. 键盘高度：工具栏贴键盘上沿（等 300ms 位移动画走完再量） */
+await ev(`document.querySelector('.mi--doc').style.setProperty('--mi-kb', '320px')`);
+await sleep(420);
+check('工具栏贴在键盘上沿', await ev(`(() => {
+  const t = document.querySelector('.mi-toolbar').getBoundingClientRect();
+  return Math.round(innerHeight - 320 - t.bottom);
+})()`), 0);
+await ev(`document.querySelector('.mi--doc').style.removeProperty('--mi-kb')`);
+await sleep(420);
+
+/* 3c. 点正文以外立刻收起工具栏 */
+const outside = await ev(`(() => { const r = document.querySelector('.mi-bar').getBoundingClientRect(); return { x: r.left + 6, y: r.top + r.height / 2 }; })()`);
+for (const type of ['mousePressed', 'mouseReleased']) {
+  await b.send('Input.dispatchMouseEvent', { type, x: outside.x, y: outside.y, button: 'left', clickCount: 1 });
+}
+await sleep(400);
+check('点正文以外工具栏收起', await ev(`document.querySelector('.mi-toolbar').classList.contains('up')`), false);
+check('点正文以外不再停留在正文里', await ev(`!!document.activeElement.closest?.('.tx')`), false);
+
+/* 4. 句中回车：后半句成为同级主题，子主题改挂到后半句 */
 await select(0, 2, 2);
 await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`);
 await sleep(200);
@@ -66,7 +204,7 @@ check('回车后新主题承接后半句', afterSplit[1].text, before[0].text.sl
 check('拆分后层级相同', afterSplit[1].lv, before[0].lv);
 check('原行子主题改挂到后半句', afterSplit[2].lv, before[1].lv);
 
-/* 4. 撤销恢复拆分（含子树） */
+/* 5. 撤销恢复拆分（含子树） */
 await click('[data-act="m-history"][data-dir="undo"]');
 await sleep(200);
 const undone = await rows();
@@ -74,7 +212,7 @@ check('撤销后条数回到拆分前', undone.length, before.length);
 check('撤销后原文恢复', undone[0].text, before[0].text);
 check('撤销后子主题回到原行下', undone[1].lv > undone[0].lv, true);
 
-/* 4b. 行尾回车：接在整块之后，原有子树不被空行抢走 */
+/* 5b. 行尾回车：接在整块之后，原有子树不被空行抢走 */
 await select(0, before[0].text.length, before[0].text.length);
 await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`);
 await sleep(200);
@@ -85,7 +223,7 @@ check('行尾回车不吞原有子树', kidsAfter, before.filter((r) => r.lv > 0
 await click('[data-act="m-history"][data-dir="undo"]');
 await sleep(200);
 
-/* 4c. 行首回车：插在当前行之前 */
+/* 5c. 行首回车：插在当前行之前 */
 await select(0, 0, 0);
 await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`);
 await sleep(200);
@@ -95,16 +233,39 @@ check('原行退到第二条', startSplit[1].text, before[0].text);
 await click('[data-act="m-history"][data-dir="undo"]');
 await sleep(200);
 
-/* 5. 选中两个字加粗：只影响所选，且选区保留 */
+/* 6. 选中两个字加粗：只影响所选，且选区保留 */
 const picked = await select(0, 1, 3);
 await click('[data-act="m-fmt"][data-f="bold"]');
-await sleep(200);
+await sleep(250);
 const bolded = await rows();
 check('加粗只作用于选区', /<span style="font-weight:700;">.{1,4}<\/span>/.test(bolded[0].html), true);
 check('选区内容未变', await ev(`getSelection().toString()`), picked);
 check('工具栏回显加粗状态', await ev(`document.querySelector('[data-act="m-fmt"][data-f="bold"]').classList.contains('on')`), true);
 
-/* 6. 输入法组词期间回车不新建主题 */
+/* 6b. 高亮只盖字，不盖行 */
+await select(0, 0, 4);
+await sleep(100);
+await click('[data-act="m-mark"]');
+await sleep(150);
+check('高亮面板打开', await ev(`!!document.querySelector('.mi-doc-panel [data-act="m-select-mark"]')`), true);
+await click('[data-act="m-select-mark"][data-v="#FFF3B0"]');
+await sleep(250);
+const markGeom = await ev(`(() => {
+  const tx = document.querySelectorAll('.mi-ol .tx')[0];
+  const ln = document.querySelectorAll('.mi-ol .ln')[0];
+  const spans = [...tx.querySelectorAll('span')].filter(s => s.style.backgroundColor);
+  if (!spans.length) return { count: 0 };
+  const s = spans[0].getBoundingClientRect();
+  const t = tx.getBoundingClientRect();
+  return { count: spans.length, narrow: Math.round(s.width) < Math.round(t.width) * 0.6, bg: getComputedStyle(ln).backgroundColor };
+})()`);
+check('高亮落在 inline span 上（不是整行）', markGeom.count > 0 && markGeom.narrow, true);
+check('行本身仍然没有底色', markGeom.bg, 'rgba(0, 0, 0, 0)');
+check('选完颜色面板还开着', await ev(`!!document.querySelector('.mi-doc-panel [data-act="m-select-mark"]')`), true);
+await click('[data-act="m-panel-close"]');
+await sleep(150);
+
+/* 7. 输入法组词期间回车不新建主题 */
 const beforeIme = await rows();
 await ev(`document.activeElement.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))`);
 await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing: true }))`);
@@ -116,17 +277,17 @@ await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { ke
 await sleep(80);
 check('确认候选后的回车不拆行', (await rows()).length, beforeIme.length);
 
-/* 7. 父主题待办：勾选不改折叠 */
+/* 8. 父主题待办：勾选不改折叠 */
 await select(0, 0, 0);
 await click('[data-act="m-todo"]');
 await sleep(200);
 check('父主题可设为待办', (await rows())[0].todo, true);
 const foldedBefore = await ev(`document.querySelector('.mi-ol .ln').classList.contains('folded')`);
-await tap('.mi-ol .ln .bul');
+await tap('.mi-ol .ln .chk');
 check('点复选框不改折叠状态', await ev(`document.querySelector('.mi-ol .ln').classList.contains('folded')`), foldedBefore);
 check('点复选框勾选完成', await ev(`document.querySelector('.mi-ol .ln').classList.contains('done')`), foldedBefore === false);
 
-/* 8. 新建入口：添加子主题落在当前行下 */
+/* 9. 新建入口：添加子主题落在当前行下 */
 const beforeAdd = await rows();
 await click('[data-act="m-add-menu"]');
 await sleep(120);
@@ -137,16 +298,18 @@ const added = await rows();
 check('添加子主题多一行', added.length, beforeAdd.length + 1);
 check('子主题层级加一', added[1].lv, beforeAdd[0].lv + 1);
 
-/* 9. 字色面板直接选色 */
+/* 10. 字色面板直接选色 */
 await select(0, 0, 0);
 await click('[data-act="m-color"]');
 await sleep(120);
 check('色板直接给出十档', await ev(`document.querySelectorAll('[data-act="m-select-color"]').length`), 11);
 await click('[data-act="m-select-color"][data-v="#D64545"]');
-await sleep(200);
+await sleep(250);
 check('所选颜色写入正文', await ev(`[...document.querySelectorAll('.mi-ol .tx')].some(t => t.innerHTML.includes('#D64545') || t.innerHTML.includes('rgb(214, 69, 69)'))`), true);
+await click('[data-act="m-panel-close"]');
+await sleep(120);
 
-/* 10. 重排：第二个一级主题上移 */
+/* 11. 重排：第二个一级主题上移 */
 const snapshot = await rows();
 const topIndexes = snapshot.map((r, i) => (r.lv === 0 ? i : -1)).filter(i => i >= 0);
 const secondTop = topIndexes[1];
@@ -159,8 +322,10 @@ await sleep(200);
 const afterMove = await rows();
 const topTextsAfter = afterMove.filter(r => r.lv === 0).map(r => r.text);
 check('上移交换了同级顺序', topTextsAfter.slice(0, 2), [topTextsBefore[1], topTextsBefore[0]]);
+await click('[data-act="m-panel-close"]');
+await sleep(120);
 
-/* 11. 按级折叠：仅显示一级 */
+/* 12. 按级折叠：仅显示一级 */
 const total = (await rows()).length;
 await click('[data-act="m-levels"]');
 await sleep(120);
@@ -170,7 +335,7 @@ const folded = await rows();
 check('按级折叠后行数减少', folded.length < total, true);
 check('折叠后只剩一级主题', folded.every(r => r.lv === 0), true);
 
-/* 12. 查找：计数 + 高亮 + 回车跳下一个 */
+/* 13. 查找：计数 + 高亮 + 回车跳下一个 */
 await click('[data-act="m-find-open"]');
 await sleep(150);
 await ev(`(() => { const i = document.querySelector('#mDocFind'); i.value = '主题'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
@@ -179,9 +344,9 @@ const findStatus = await ev(`document.querySelector('[data-m-find-status]').text
 check('查找结果显示计数', /[0-9]+ \/ [0-9]+/.test(findStatus), true);
 check('查找高亮已标注', await ev(`CSS.highlights.has('mubu-find') || !!document.querySelector('.m-find-current')`), true);
 await click('[data-act="m-find-close"]');
-check('关闭查找回到编辑态', await ev(`document.querySelector('.mi--editing') !== null`), true);
+check('关闭查找回到正文', await ev(`document.querySelector('.mi-doc-body') !== null`), true);
 
-/* 13. 多行粘贴：按主题/原样二选一，按主题保留缩进 */
+/* 14. 多行粘贴：按主题/原样二选一，按主题保留缩进 */
 await ev(`(() => {
   const tx = document.querySelectorAll('.mi-ol .tx')[0];
   tx.focus();
@@ -199,7 +364,7 @@ const pasted = await rows();
 check('按主题粘贴新增三条', pasted.length, beforePaste + 3);
 check('保留缩进层级', pasted.filter(r => r.lv === 1).length >= 1, true);
 
-/* 14. 冲突提示条：有本机草稿时可见，可导出/恢复 */
+/* 15. 冲突提示条：有本机草稿时可见，可导出/恢复 */
 await ev(`(() => {
   const key = 'mubu.site.v1';
   const write = Storage.prototype.setItem;

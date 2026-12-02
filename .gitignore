@@ -11,3 +11,17 @@ Thumbs.db
 
 # 部署凭据与地址（不进公开仓库）
 .deploy.env
+
+# Capacitor 壳的依赖（android/ 有自己的 .gitignore 管构建产物）
+shell/node_modules/
+
+# Capacitor 壳的构建产物与依赖（源码要进仓库时再单独处理）
+shell/android/
+shell/build/
+shell/.gradle/
+
+# 原型截图（本地对照用，不进仓库）
+prototype/shots/
+
+# 本地产物目录
+outputs/

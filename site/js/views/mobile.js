@@ -6,7 +6,7 @@ import { MARK_COLORS, TEXT_COLORS } from '../constants.js';
 import { fileTile, folderMobile, levels, trash } from '../icons.js';
 import {
   mHome, mHomeOn, mMe, mPlus, mSearchIcon, mMore, mMoreS, mBack, mChev, mClose,
-  mMap, mOutline, mPen, tabIn, tabOut, checkCircle, noteIcon, tabDoc,
+  mMap, mOutline, tabIn, tabOut, checkCircle, noteIcon, tabDoc,
   niDoc, niMap, niFolder, niImport, niPaste, niScan, niExtract, niVoice,
   meCloud, meTrash, meExport, meGear, meHelp,
 } from '../icons.js';
@@ -151,8 +151,9 @@ function docPanel(panel, ol, activeIndex) {
       <button class="mi-panel-clear" data-act="m-select-${panel}" data-v="" aria-pressed="${!selected}">${color ? '恢复默认颜色' : '清除高亮'}</button>`;
   } else if (panel === 'level' || panel === 'style') {
     const level = panel === 'level';
-    const options = level ? ['全部展开', '仅显示一级', '显示至二级', '显示至三级'] : ['一级标题', '二级标题', '三级标题', '正文'];
-    content = `<div class="mi-panel-choices">${options.map((label, value) => `<button data-act="${level ? 'm-level-set' : 'm-select-style'}" data-v="${value}"${level ? '' : ` aria-pressed="${(active?.style ?? 3) === value}"`}>${label}</button>`).join('')}</div>`;
+    const options = level ? ['全部展开', '仅显示一级', '显示至二级', '显示至三级'] : ['H1', 'H2', 'H3', 'T'];
+    const labels = level ? options : ['一级标题', '二级标题', '三级标题', '正文'];
+    content = `<div class="mi-panel-choices">${options.map((label, value) => `<button data-act="${level ? 'm-level-set' : 'm-select-style'}" data-v="${value}" aria-label="${labels[value]}"${level ? '' : ` aria-pressed="${(active?.style ?? 3) === value}"`}${level ? '' : ' class="mi-st"'}>${label}</button>`).join('')}</div>`;
   } else if (panel === 'add') {
     content = `<div class="mi-panel-choices">
       <button data-act="m-insert" data-mode="sibling">${active ? '添加同级主题' : '添加一级主题'}</button>
@@ -183,22 +184,19 @@ function docScreen(route) {
   const doc = get(route.id);
   const isMap = !!route.map;
   const ol = doc.outline;
-  const editing = !isMap && !!ui.mEditing;
-  const activeIndex = editing ? ol.findIndex(n => n.id === ui.mLine) : -1;
+  const activeIndex = ui.mLine ? ol.findIndex(n => n.id === ui.mLine) : -1;
   const active = ol[activeIndex];
   const panel = ui.mPanel;
 
   const head = `<div class="mi-bar" role="group" aria-label="文档操作">
     <button class="mi-ib" data-act="m-back" aria-label="返回列表">${mBack}</button>
-    ${editing ? `<button class="mi-ib" data-act="m-history" data-dir="undo" aria-label="撤销"${disabled(!ui.mHistory?.undo)}>${mUndo}</button>
-    <button class="mi-ib mi-flip-x" data-act="m-history" data-dir="redo" aria-label="重做"${disabled(!ui.mHistory?.redo)}>${mUndo}</button>` : ''}
+    <button class="mi-ib" data-act="m-history" data-dir="undo" aria-label="撤销"${disabled(!ui.mHistory?.undo)}>${mUndo}</button>
+    <button class="mi-ib mi-flip-x" data-act="m-history" data-dir="redo" aria-label="重做"${disabled(!ui.mHistory?.redo)}>${mUndo}</button>
     <span class="grow"></span>
-    <span class="mi-sync" data-sync></span>
     ${isMap ? '' : `<button class="mi-ib" data-act="m-find-open" aria-label="查找" aria-expanded="${!!ui.mFind}">${mSearchIcon}</button>
     <button class="mi-ib" data-act="m-levels" aria-label="主题级别" aria-expanded="${panel === 'level'}">${levels}</button>`}
-    ${editing ? '' : `<button class="mi-toggle${isMap ? ' on' : ''}" data-act="m-map">${isMap ? mOutline + '大纲' : mMap + '导图'}</button>
-    ${isMap || editing ? '' : `<button class="mi-edit" data-act="m-edit">${mPen}编辑</button>`}
-    <button class="mi-ib" data-act="m-item-menu" data-id="${doc.id}" aria-label="更多">${mMore}</button>`}
+    ${isMap ? `<button class="mi-toggle on" data-act="m-map">${mOutline}大纲</button>` : `<button class="mi-toggle" data-act="m-map">${mMap}导图</button>`}
+    <button class="mi-ib" data-act="m-item-menu" data-id="${doc.id}" aria-label="更多">${mMore}</button>
   </div>`;
 
   if (isMap) {
@@ -220,33 +218,36 @@ function docScreen(route) {
     return `<button class="${cls}${pressed ? ' on' : ''}" data-act="m-fmt" data-f="${key}" aria-label="${label}" aria-pressed="${pressed}"${disabled(!active)}>${icon}</button>`;
   };
   const panelButton = (act, type, cls, label, icon) => `<button class="${cls}" data-act="${act}" aria-label="${label}" aria-expanded="${panel === type}"${disabled(!active && type !== 'add')}>${icon}</button>`;
-  return `<div class="mi mi--doc${editing ? ' mi--editing' : ' mi--reading'}">
+  return `<div class="mi mi--doc">
     <div class="mi-doc">${head}
       ${ui.mFind ? docFind(ui.mFind) : ''}
       <div class="mi-doc-body">
-        <div class="mi-title" contenteditable="${editing}" spellcheck="false"${editing ? ' data-title="doc" role="textbox" aria-label="文档标题"' : ' role="heading" aria-level="1"'}>${esc(doc.name)}</div>
-        ${outlineHTML(ol, { cls: 'mi-ol', mobile: true, editable: editing, reveal: ui.mFind?.reveal })}
+        <div class="mi-title" contenteditable="true" spellcheck="false" role="textbox" aria-label="文档标题">${esc(doc.name)}</div>
+        ${outlineHTML(ol, { cls: 'mi-ol', mobile: true, editable: true, reveal: ui.mFind?.reveal })}
       </div>
-      ${panel && (editing || panel === 'level') ? docPanel(panel, ol, activeIndex) : ''}
-      ${editing ? `<div class="mi-fmt" role="group" aria-label="文字格式">
-        ${formatButton('bold', 'bd', '加粗', 'B')}
-        ${formatButton('italic', 'it', '斜体', 'I')}
-        ${formatButton('underline', 'un', '下划线', 'U')}
-        ${formatButton('strike', 'st', '删除线', 'S')}
-        <span class="sep"></span>
-        ${panelButton('m-mark', 'mark', 'hl', '高亮颜色', mPen)}
-        ${panelButton('m-color', 'color', 'co', '文字颜色', 'A')}
-        ${panelButton('m-style', 'style', '', '文字样式', 'H')}
+      ${panel ? docPanel(panel, ol, activeIndex) : ''}
+      <div class="mi-toolbar" role="toolbar" aria-label="文字格式">
+        <div class="mi-row">
+          <div class="mi-tools">
+            ${formatButton('bold', 'bd', '加粗', 'B')}
+            ${formatButton('italic', 'it', '斜体', 'I')}
+            ${formatButton('underline', 'un', '下划线', 'U')}
+            ${formatButton('strike', 'st', '删除线', 'S')}
+            <span class="sep"></span>
+            ${panelButton('m-mark', 'mark', 'hl', '高亮颜色', '<i></i>')}
+            ${panelButton('m-color', 'color', 'co', '文字颜色', 'A')}
+            ${panelButton('m-style', 'style', '', '文字样式', 'H')}
+            <span class="sep"></span>
+            ${panelButton('m-add-menu', 'add', '', '新建主题', mPlus)}
+            <button data-act="m-todo" aria-label="待办" aria-pressed="${!!active?.todo}"${disabled(!active)}>${checkCircle}</button>
+            ${panelButton('m-node-tools', 'node', '', '主题更多操作', mMoreS)}
+          </div>
+          <div class="mi-pinned">
+            <button data-act="m-outdent" aria-label="升一级"${disabled(!active?.level)}>${tabOut}</button>
+            <button data-act="m-indent" aria-label="降一级"${disabled(!active || !canIndent(ol, activeIndex))}>${tabIn}</button>
+          </div>
+        </div>
       </div>
-      <div class="mi-ops" role="group" aria-label="主题编辑">
-        ${panelButton('m-add-menu', 'add', 'mi-add-topic', '新建主题', mPlus)}
-        <button data-act="m-indent" aria-label="降一级"${disabled(!active || !canIndent(ol, activeIndex))}>${tabIn}</button>
-        <button data-act="m-outdent" aria-label="升一级"${disabled(!active?.level)}>${tabOut}</button>
-        <button data-act="m-todo" aria-label="待办" aria-pressed="${!!active?.todo}"${disabled(!active)}>${checkCircle}</button>
-        ${panelButton('m-node-tools', 'node', '', '主题更多操作', mMoreS)}
-        <span class="grow"></span>
-        <button class="pri" data-act="m-blur">完成</button>
-      </div>` : ''}
     </div>
     ${overlays()}
   </div>`;

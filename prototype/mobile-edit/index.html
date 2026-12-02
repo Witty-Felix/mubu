@@ -1,0 +1,1380 @@
+<!doctype html>
+<html lang="zh-CN" class="mode-new">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-visual">
+<meta name="theme-color" content="#ffffff">
+<title>原型 · 手机端直接改字</title>
+<!--
+  一次性原型：验证「手机端改字手感 = 电脑端」这一组交互。
+  问的问题：点字就改、无高亮无方框、只有一根竖线；工具栏等键盘落定再浮上来；
+  键盘不挤压正文，只把被编辑的那一行送到键盘上沿一点点；高亮只盖字不盖行。
+
+  ?v=new  新交互（默认）   ?v=old  现在的线上行为（必须先点「编辑」、整行底纹、整页被顶上去）
+  ?debug=1 右下角显示当前行的模型（层级 / runs），方便核对格式落在了哪一段字符上
+  一次性代码，别往 site/ 里搬；验证完按结论重写进正式编辑器。
+-->
+<style>
+:root{
+  --chrome:46px;   /* 工具栏只有一行 */
+  --kb:0px;
+  --ink:#111216;
+  --ink2:#2B2C33;
+  --ink3:#9B9CA4;
+  --line:#EEEEF2;
+  --bar-h:44px;
+  --ease:cubic-bezier(.22,.61,.28,1);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;margin:0;padding:0;overflow:hidden;background:#fff;}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Segoe UI","Microsoft YaHei",sans-serif;
+  color:var(--ink);
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+  overscroll-behavior:none;
+}
+button{
+  font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;
+  cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;
+  -webkit-touch-callout:none;
+}
+.grow{flex:1 1 auto;}
+
+/* 壳：固定到布局视口，键盘弹出时整块不重排 */
+.app{
+  position:fixed;left:0;right:0;top:0;bottom:0;
+  display:flex;flex-direction:column;background:#fff;
+}
+/* 现方案：整块壳被键盘顶短 —— 这就是「底部内容全被挤上去」的来源 */
+.mode-old .app{bottom:var(--kb);}
+
+/* 顶栏 */
+.bar{
+  flex:0 0 auto;display:flex;align-items:center;gap:2px;
+  height:calc(var(--bar-h) + env(safe-area-inset-top,0px));
+  padding:env(safe-area-inset-top,0px) 7px 0;
+}
+.ib{width:34px;height:34px;display:grid;place-items:center;border-radius:9px;color:#3E3F47;}
+.ib:active{background:#F3F3F7;}
+.edit-btn{
+  height:29px;padding:0 13px;border-radius:15px;background:#17181D;color:#fff;
+  font-size:12px;font-weight:500;display:none;
+}
+.mode-old .edit-btn{display:inline-block;}
+.mode-old .bar[data-editing="1"] .edit-btn{display:none;}
+
+/* 正文滚动区：高度永不变，只改内边距 + 滚动位置 */
+.doc{
+  flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  overflow-x:clip;
+  padding:0 15px calc(var(--kb) + var(--chrome) + 18px);
+  scrollbar-width:none;
+  overscroll-behavior:contain;
+}
+.doc::-webkit-scrollbar{display:none;}
+.mode-old .doc{padding-bottom:calc(var(--chrome) + 18px);}
+
+/* 标题：H1 的字号，但不是粗体 */
+.title.tx{
+  font-size:28px;line-height:1.34;font-weight:400;letter-spacing:-.01em;color:#141519;
+  margin:2px 0 16px;padding-left:7px;outline:none;caret-color:#111216;
+}
+.title:empty::after{content:"无标题";color:#C9CAD1;}
+
+/* 行：--lh 是行高，竖线和圆点都按它对齐 */
+.ol{padding-bottom:8px;}
+.ln{
+  --lh:30px;
+  position:relative;display:flex;align-items:flex-start;
+  padding:3px 0;
+  padding-left:calc(var(--lv,0) * 28px);
+}
+.ln[data-lv="0"]{margin-top:14px;}
+.ol > .ln:first-child{margin-top:0;}
+.mode-old .ln.on{background:rgba(17,18,22,.045);border-radius:7px;}
+
+/* 层级竖线：每一层一根，最后一个后代只画到圆点 */
+.gd{position:absolute;inset:0;pointer-events:none;z-index:0;}
+.gd i{position:absolute;top:0;width:1px;background:#EFEFF4;}
+
+.bul{
+  position:relative;z-index:1;
+  flex:0 0 20px;width:20px;height:var(--lh);display:grid;place-items:center;
+}
+/* 折叠态的底盘：圆点外面一圈浅灰实心，提示这里还藏着子主题 */
+.bul .rg{
+  position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;
+  border-radius:50%;background:#ECEDF2;opacity:0;transition:opacity .12s ease;
+}
+.ln.folded .rg{opacity:1;}
+.dot{position:relative;z-index:1;width:5px;height:5px;border-radius:50%;background:#A6A7AF;display:block;}
+.ln[data-lv="0"] .dot{background:#8C8D95;}
+.ln.done .dot{background:#D6D7DE;}
+.ln.folded .dot{background:#7E7F89;}
+
+/* 待办：圆点后面跟一个方形勾选框 */
+.chk{
+  position:relative;z-index:1;
+  flex:0 0 16px;width:16px;height:var(--lh);margin-right:6px;
+  display:grid;place-items:center;
+}
+.chk::before{
+  content:"";width:15px;height:15px;border-radius:3.5px;
+  background:#fff;box-shadow:inset 0 0 0 1.5px #C3C4CE;
+}
+/* 勾号用 svg 画：坐标自己定，才对得上方框正中心 */
+.chk svg{position:absolute;inset:0;width:15px;height:15px;margin:auto;color:#C3C4CE;opacity:0;}
+/* 完成之后不加深，跟后面的字一起变浅 */
+.ln.done .chk::before{background:#fff;box-shadow:inset 0 0 0 1.5px #D3D4DC;}
+.ln.done .chk svg{opacity:1;color:#D3D4DC;}
+
+.tx{
+  flex:1 1 auto;min-width:0;
+  font-size:18px;line-height:var(--lh);color:#25262C;
+  padding:0 20px 0 0;
+  white-space:pre-wrap;overflow-wrap:break-word;
+  outline:none;caret-color:#111216;
+  min-height:var(--lh);
+  -webkit-user-select:text;user-select:text;
+}
+/* 字号只由样式决定，跟缩进层级无关：谁都默认是正文 */
+.ln[data-style="3"]{--lh:30px;}
+.ln[data-style="3"] .tx{font-size:18px;font-weight:400;color:#25262C;}
+.ln[data-style="2"]{--lh:34px;}
+.ln[data-style="2"] .tx{font-size:23px;font-weight:500;color:#141519;}
+.ln[data-style="1"]{--lh:37px;}
+.ln[data-style="1"] .tx{font-size:25px;font-weight:500;color:#141519;}
+.ln[data-style="0"]{--lh:40px;}
+.ln[data-style="0"] .tx{font-size:28px;font-weight:500;color:#111216;}
+/* 完成态压过任何档位：整体变浅 + 一条删除线 */
+.ln.done .tx{color:#B4B5BD;text-decoration:line-through;text-decoration-color:#C9CAD3;text-decoration-thickness:1px;}
+.desc{font-size:14px;line-height:1.62;color:#8B8C95;margin-top:2px;padding-left:calc(var(--lv,0) * 28px + 20px);}
+
+/* 右侧折叠箭头 */
+.caret{
+  position:absolute;right:-2px;top:3px;z-index:2;
+  width:26px;height:var(--lh);display:grid;place-items:center;
+}
+.caret i{
+  width:0;height:0;
+  border-top:4.6px solid #C2C3CB;
+  border-left:3.7px solid transparent;border-right:3.7px solid transparent;
+  transition:transform .15s ease;
+}
+.ln.folded .caret i{transform:rotate(-90deg);}
+
+/* 工具栏：默认在屏幕外，等键盘落定再滑上来；只有一行，多了往右翻 */
+.toolbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:60;
+  background:#fff;
+  transform:translateY(100%);
+  transition:transform .3s var(--ease);
+  will-change:transform;
+  box-shadow:0 -1px 0 var(--line);
+}
+/* 兜住工具栏和键盘之间那条缝：键盘高度量偏了也不会露出正文 */
+.toolbar::after{
+  content:"";position:absolute;left:0;right:0;top:100%;height:70vh;background:#fff;
+}
+.toolbar.up{transform:translateY(calc(-1 * var(--kb)));}
+.mode-old .toolbar{transition:none;}
+.row-fmt{
+  display:flex;align-items:center;height:var(--chrome);
+  padding-left:8px;border-top:1px solid var(--line);
+}
+/* 左边这排可以往右翻 */
+.tools{
+  flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:4px;padding-right:18px;
+  height:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;touch-action:pan-x;
+  /* 右边缘淡出，别让半个图标卡在边界上 */
+  -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 18px),transparent 100%);
+  mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 18px),transparent 100%);
+}
+.tools::-webkit-scrollbar{display:none;}
+/* 缩进这一对钉在最右边，翻工具栏不会把它带走 */
+.pinned{
+  flex:0 0 auto;display:flex;align-items:center;gap:2px;
+  height:100%;padding:0 8px 0 6px;background:#fff;
+  box-shadow:-10px 0 12px -10px rgba(17,18,22,.16);
+}
+.row-fmt button{
+  flex:0 0 auto;
+  width:36px;height:32px;border-radius:9px;display:grid;place-items:center;
+  color:#3C3D45;font-size:14px;line-height:1;
+}
+.row-fmt button:active{background:#F3F3F7;}
+.row-fmt button.on,.row-fmt button[aria-pressed="true"]{background:#17181D;color:#fff;}
+.row-fmt .bd{font-weight:800;font-family:Georgia,"Times New Roman",serif;}
+.row-fmt .it{font-style:italic;font-family:Georgia,"Times New Roman",serif;font-weight:600;}
+.row-fmt .un{text-decoration:underline;text-underline-offset:2px;}
+.row-fmt .st{text-decoration:line-through;}
+.row-fmt .hl i{
+  display:block;width:17px;height:8px;border-radius:2.5px;
+  background:var(--hl,#FFD84D);transform:rotate(-18deg);
+  box-shadow:0 0 0 1px rgba(17,18,22,.08);
+}
+.row-fmt .co{font-weight:700;position:relative;}
+.row-fmt .co::after{
+  content:"";position:absolute;left:9px;right:9px;bottom:6px;height:3px;border-radius:2px;
+  background:var(--co,#D64545);
+}
+/* 能用是深色，不能用是浅色 */
+.row-fmt button:disabled{color:#C9CAD3;}
+.row-fmt .hl i{transition:opacity .12s;}
+.row-fmt button:disabled .hl i{opacity:.4;}
+
+/* 面板：贴在工具栏上方，不挤压正文 */
+.panel{
+  position:fixed;left:0;right:0;bottom:0;z-index:59;
+  background:#FCFCFD;border-top:1px solid #EFEFF3;
+  padding:11px 12px 12px;
+  transform:translateY(calc(-1 * var(--kb) - var(--chrome)));
+  transition:transform .3s var(--ease),opacity .2s linear;
+  opacity:1;
+}
+.panel[hidden]{display:none;}
+.mode-old .panel{transition:none;}
+.p-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;}
+.p-head b{font-size:12.5px;font-weight:600;color:#17181C;}
+.p-close{width:28px;height:28px;display:grid;place-items:center;border-radius:8px;color:#8A8B93;}
+.palette{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;}
+.palette button{height:34px;border-radius:8px;display:grid;place-items:center;background:#F4F4F7;}
+.palette button[aria-pressed="true"]{background:#E6E6EE;box-shadow:inset 0 0 0 1.5px #17181D;}
+.swatch{width:20px;height:20px;border-radius:50%;background:var(--c,#fff);box-shadow:inset 0 0 0 1px rgba(17,18,22,.14);}
+.p-clear{margin-top:9px;height:32px;padding:0 12px;border-radius:8px;font-size:12px;color:#4A4B53;background:#F1F1F5;}
+.p-choices{display:flex;flex-wrap:wrap;gap:7px;}
+.p-choices button{height:34px;padding:0 12px;border-radius:8px;font-size:12.5px;color:#2B2C33;background:#F1F1F5;display:inline-flex;align-items:center;gap:5px;}
+.p-choices button[aria-pressed="true"]{background:#17181D;color:#fff;}
+.p-choices button.danger{background:#FBEFEF;color:#B23A3A;}
+.p-choices button svg{width:14px;height:14px;}
+.p-choices button.st{min-width:54px;justify-content:center;font-weight:600;letter-spacing:.02em;}
+
+/* 提示 / 原型开关 / 调试 */
+.hint{
+  position:fixed;left:50%;transform:translateX(-50%);
+  bottom:calc(var(--chrome) + 22px + env(safe-area-inset-bottom,0px));
+  padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.95);
+  box-shadow:0 4px 16px -6px rgba(17,18,22,.2),0 0 0 .5px rgba(17,18,22,.06);
+  font-size:12.5px;color:#9B9CA4;white-space:nowrap;pointer-events:none;
+  transition:opacity .4s ease;z-index:59;
+}
+.hint.gone{opacity:0;}
+.switcher{
+  position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 9px);
+  transform:translateX(-50%);z-index:90;
+  display:flex;align-items:center;gap:2px;padding:3px 4px;
+  border-radius:999px;background:rgba(23,24,29,.88);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  color:#fff;font-size:11px;box-shadow:0 6px 22px -8px rgba(0,0,0,.5);
+  transition:opacity .2s,transform .2s;
+}
+.switcher b{font-weight:500;opacity:.5;padding:0 4px 0 8px;letter-spacing:.04em;}
+.switcher button{
+  height:26px;padding:0 10px;border-radius:999px;color:#CFD0D8;font-size:11px;
+}
+.switcher button.on{background:#fff;color:#17181D;font-weight:600;}
+.switcher.away{opacity:0;pointer-events:none;transform:translate(-50%,-10px);}
+/* 只是给桌面预览用的假键盘：真机上被系统键盘盖住，不参与任何布局 */
+.kbsim{display:none;position:fixed;left:0;right:0;bottom:0;z-index:61;background:#E8E8ED;border-top:1px solid #DEDEE5;place-items:center;font-size:11px;color:#A0A1AA;letter-spacing:.06em;}
+body.kb-on .kbsim{display:grid;}
+.dbg{
+  position:fixed;right:6px;bottom:calc(var(--kb) + var(--chrome) + 6px);z-index:95;
+  max-width:46vw;max-height:30vh;overflow:hidden;padding:4px 6px;border-radius:6px;
+  background:rgba(17,18,22,.82);color:#B9F6C8;
+  font:9.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;
+  pointer-events:none;opacity:.94;
+}
+.dbg:empty{display:none;}
+@media (prefers-reduced-motion:reduce){
+  .toolbar,.panel,.hint,.switcher{transition:none;}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="bar" id="bar">
+    <button class="ib" aria-label="返回">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M11.5 4.5 6 10l5.5 5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <span class="grow"></span>
+    <button class="ib" aria-label="更多">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="4.5" cy="10" r="1.4" fill="currentColor"/><circle cx="10" cy="10" r="1.4" fill="currentColor"/><circle cx="15.5" cy="10" r="1.4" fill="currentColor"/></svg>
+    </button>
+    <button class="edit-btn" id="editBtn">编辑</button>
+  </div>
+
+  <div class="doc" id="doc">
+    <h1 class="title tx" id="title" contenteditable="true" spellcheck="false" role="textbox" aria-label="文档标题"></h1>
+    <div class="ol" id="ol"></div>
+  </div>
+</div>
+
+<div class="panel" id="panel" hidden></div>
+
+<div class="toolbar" id="toolbar">
+  <div class="row-fmt" id="rowFmt">
+    <div class="tools" id="toolScroll">
+      <button class="bd" data-act="fmt" data-f="bold" aria-label="加粗">B</button>
+      <button class="it" data-act="fmt" data-f="italic" aria-label="斜体">I</button>
+      <button class="un" data-act="fmt" data-f="underline" aria-label="下划线">U</button>
+      <button class="st" data-act="fmt" data-f="strike" aria-label="删除线">S</button>
+      <button class="hl" data-act="panel" data-p="mark" aria-label="高亮颜色"><i></i></button>
+      <button class="co" data-act="panel" data-p="color" aria-label="文字颜色">A</button>
+      <button data-act="panel" data-p="style" aria-label="文字样式">H</button>
+      <button data-act="add" aria-label="新建主题">
+        <svg width="17" height="17" viewBox="0 0 17 17" fill="none"><path d="M8.5 3.6v9.8M3.6 8.5h9.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+      <button data-act="todo" aria-label="待办">
+        <svg width="17" height="17" viewBox="0 0 17 17" fill="none"><rect x="2.7" y="2.7" width="11.6" height="11.6" rx="2.6" stroke="currentColor" stroke-width="1.5"/><path d="m5.5 8.6 2 2 4.1-4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button data-act="panel" data-p="node" aria-label="更多操作">
+        <svg width="17" height="17" viewBox="0 0 17 17" fill="none"><circle cx="3.8" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="13.2" cy="8.5" r="1.2" fill="currentColor"/></svg>
+      </button>
+    </div>
+    <div class="pinned">
+      <button data-act="outdent" aria-label="升一级">
+        <svg width="17" height="17" viewBox="0 0 17 17" fill="none"><path d="M3.6 3.2v10.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M13.6 8.5H7.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M9.9 6 7.4 8.5l2.5 2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button data-act="indent" aria-label="降一级">
+        <svg width="17" height="17" viewBox="0 0 17 17" fill="none"><path d="M3.4 8.5h6.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="m7.1 6 2.5 2.5-2.5 2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.4 3.2v10.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="switcher" id="switcher">
+  <b>原型</b>
+  <button data-v="new" data-cur>新交互</button>
+  <button data-v="old">现方案</button>
+</div>
+
+<div class="dbg" id="dbg"></div>
+
+<script>
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const params = new URLSearchParams(location.search);
+const OLD = params.get('v') === 'old';
+const DEBUG = params.get('debug') === '1';
+const FORCE_KB = params.has('kb') ? Math.max(0, Math.min(600, Number(params.get('kb')) || 0)) : null;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const root = document.documentElement;
+const app = $('#app'), docEl = $('#doc'), titleEl = $('#title'), olEl = $('#ol');
+const toolbar = $('#toolbar'), panelEl = $('#panel'), hintEl = $('#hint'), dbgEl = $('#dbg');
+const switcher = $('#switcher'), barEl = $('#bar');
+if (OLD) root.classList.replace('mode-new', 'mode-old');
+
+/* ---------------- 数据 ---------------- */
+let seq = 0;
+const R = (level, text, extra) => ({ id: 'r' + (++seq), level, text, runs: [], ...(extra || {}) });
+const at = (text, sub, fmt) => {
+  const i = text.indexOf(sub);
+  return { start: i, end: i + sub.length, fmt };
+};
+
+const state = {
+  title: { id: 'title', text: '周复盘 · 12 月第一周', runs: [] },
+  rows: [],
+  editing: !OLD,
+  activeId: null,
+};
+
+function seed() {
+  const body = (t, x) => R(1, t, x);
+  const rows = [
+    R(0, '本周做对的', { style: 2 }),
+    body('把手机端改字的手感对齐电脑', { runs: [at('把手机端改字的手感对齐电脑', '手机端改字', { mark: '#FFF3B0' })] }),
+    R(2, '点哪改哪，不用先按「编辑」'),
+    R(2, '竖线跟着层级走，不丢'),
+    body('每天二十分钟清空收件箱', { runs: [at('每天二十分钟清空收件箱', '二十分钟', { bold: true })] }),
+    body('复盘会控制在四十分钟内', { todo: true, done: true, runs: [at('复盘会控制在四十分钟内', '四十分钟', { color: '#2E8B57' })] }),
+    R(0, '要改的', { style: 2 }),
+    body('改一行字还得先点「编辑」，太绕', { runs: [at('改一行字还得先点「编辑」，太绕', '太绕', { color: '#D64545' })] }),
+    body('高亮整行看着像选中，分不清是标记还是选区', { runs: [at('高亮整行看着像选中，分不清是标记还是选区', '像选中', { mark: '#D9F0FF', color: '#3B6BE8' })] }),
+    body('键盘一弹，整页被顶上去，找不到刚才那一行', { runs: [at('键盘一弹，整页被顶上去，找不到刚才那一行', '找不到刚才那一行', { italic: true, color: '#8A4FD8' })] }),
+    R(2, '一屏只放得下四行'),
+    R(0, '下周', { style: 2 }),
+    body('把编辑手感做成原型，手机上实测', { todo: true, runs: [at('把编辑手感做成原型，手机上实测', '手机上实测', { bold: true, mark: '#DFF5DF' })] }),
+    body('让合肥团队试用一周'),
+    body('留一版能一键退回去的存档', { desc: '改坏了直接退，不用重来。' }),
+    R(0, '记一笔', { style: 2 }),
+    body('输入法确认候选那一下的回车要吃掉'),
+    body('长按选词之后，格式要正好落在那一段上'),
+    body('面板开着时换行，面板要跟着换行回显'),
+    body('去掉编辑按钮后，误触概率要观察一周'),
+    body('滚动时不要顺手把某一行点开'),
+  ];
+  state.rows = rows;
+}
+seed();
+
+/* ---------------- 富文本 ---------------- */
+const PALETTE_TEXT = ['#1A1A1A', '#8E8F97', '#D64545', '#E08A1E', '#C9A227', '#2E8B57', '#3B6BE8', '#8A4FD8', '#C2185B', '#0E9AA7'];
+const PALETTE_MARK = ['#FFF3B0', '#FFD9D9', '#D9F0FF', '#DFF5DF', '#F0E2FF', '#FFE8CC', '#EDEDED', '#D8F3EC', '#FCE4F0', '#E6EEFF'];
+const MARK_NAMES = ['浅黄', '浅红', '浅蓝', '浅绿', '浅紫', '浅橙', '浅灰', '浅青', '浅粉', '浅靛'];
+const TEXT_NAMES = ['黑', '灰', '红', '橙', '黄', '绿', '蓝', '紫', '玫红', '青'];
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(n) ? Math.trunc(n) : 0));
+const sameFmt = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/** 补齐未指定的区间，保证 runs 覆盖整行 */
+function fullRuns(text, runs) {
+  const len = text.length;
+  const clean = (runs || [])
+    .map((r) => ({ start: clamp(r.start, 0, len), end: clamp(r.end, 0, len), fmt: { ...r.fmt } }))
+    .filter((r) => r.end > r.start && Object.keys(r.fmt).length)
+    .sort((a, b) => a.start - b.start);
+  const out = [];
+  let cursor = 0;
+  for (const r of clean) {
+    const s = Math.max(cursor, r.start), e = Math.min(len, r.end);
+    if (e <= s) continue;
+    if (s > cursor) out.push({ start: cursor, end: s, fmt: {} });
+    out.push({ start: s, end: e, fmt: r.fmt });
+    cursor = e;
+  }
+  if (cursor < len) out.push({ start: cursor, end: len, fmt: {} });
+  return out;
+}
+
+function styleOf(f) {
+  let css = '';
+  if (f.bold) css += 'font-weight:700;';
+  if (f.italic) css += 'font-style:italic;';
+  const deco = [];
+  if (f.underline) deco.push('underline');
+  if (f.strike) deco.push('line-through');
+  if (deco.length) css += 'text-decoration:' + deco.join(' ') + ';text-underline-offset:2px;';
+  if (f.color) css += 'color:' + f.color + ';';
+  /* 高亮只挂在文字所在的 inline span 上：没有 padding、没有块级背景，绝不盖整行 */
+  if (f.mark) css += 'background-color:' + f.mark + ';border-radius:2px;';
+  return css;
+}
+
+function rich(node) {
+  const runs = fullRuns(node.text, node.runs);
+  if (!runs.length) return '';
+  return runs.map((r) => {
+    const chunk = esc(node.text.slice(r.start, r.end));
+    const css = styleOf(r.fmt);
+    return css ? `<span style="${css}">${chunk}</span>` : chunk;
+  }).join('');
+}
+
+function fmtAt(node, offset, key) {
+  const len = node.text.length;
+  const pos = clamp(offset, 0, len);
+  const runs = fullRuns(node.text, node.runs);
+  for (const r of runs) {
+    if (pos > r.start && pos <= r.end) return r.fmt[key];
+    if (pos === 0 && r.start === 0 && r.end > 0) return r.fmt[key];
+  }
+  return undefined;
+}
+
+function fmtOfRange(node, start, end) {
+  if (start === end) return null;
+  const runs = fullRuns(node.text, node.runs).filter((r) => r.end > start && r.start < end);
+  const value = {};
+  for (const key of ['bold', 'italic', 'underline', 'strike', 'color', 'mark']) {
+    const set = new Set(runs.map((r) => r.fmt[key]));
+    const first = [...set][0];
+    value[key] = set.size === 1 ? first : undefined;
+  }
+  return value;
+}
+
+/** 在 [start,end) 上写入/清除一个格式键；value 为 null 表示清除 */
+function writeRuns(node, start, end, key, value) {
+  const runs = fullRuns(node.text, node.runs);
+  const out = [];
+  const push = (s, e, fmt) => {
+    if (e <= s) return;
+    const last = out[out.length - 1];
+    if (last && last.end === s && sameFmt(last.fmt, fmt)) last.end = e;
+    else out.push({ start: s, end: e, fmt: { ...fmt } });
+  };
+  for (const r of runs) {
+    if (r.end <= start || r.start >= end) { push(r.start, r.end, r.fmt); continue; }
+    push(r.start, Math.max(r.start, start), r.fmt);
+    const mid = { ...r.fmt };
+    if (value === null) delete mid[key];
+    else mid[key] = value;
+    push(Math.max(r.start, start), Math.min(r.end, end), mid);
+    push(Math.min(r.end, end), r.end, r.fmt);
+  }
+  node.runs = out.filter((r) => Object.keys(r.fmt).length);
+}
+
+/** 打字后把 runs 跟着文本区间平移（原地改字，别把格式冲掉） */
+function syncText(node, next) {
+  const prev = node.text;
+  if (prev === next) return;
+  let head = 0;
+  while (head < prev.length && head < next.length && prev[head] === next[head]) head++;
+  let tail = 0;
+  while (tail < prev.length - head && tail < next.length - head
+    && prev[prev.length - 1 - tail] === next[next.length - 1 - tail]) tail++;
+  const cut = prev.length - tail;
+  const added = next.length - prev.length + (cut - head);
+  const runs = fullRuns(prev, node.runs);
+  const inherited = (() => {
+    if (head > 0) {
+      const r = runs.find((run) => head - 1 >= run.start && head - 1 < run.end);
+      return r ? r.fmt : {};
+    }
+    return {};
+  })();
+  const out = [];
+  const push = (s, e, fmt) => {
+    if (e <= s) return;
+    const last = out[out.length - 1];
+    if (last && last.end === s && sameFmt(last.fmt, fmt)) last.end = e;
+    else out.push({ start: s, end: e, fmt: { ...fmt } });
+  };
+  for (const r of runs) {
+    push(r.start, Math.min(r.end, head), r.fmt);
+    if (r.end > cut) push(Math.max(r.start, cut) + added, r.end + added, r.fmt);
+  }
+  if (added > 0) push(head, head + added, inherited);
+  node.runs = out.filter((r) => r.end > r.start && Object.keys(r.fmt).length);
+  node.text = next;
+}
+
+/* ---------------- 光标偏移 ---------------- */
+function lenOf(n) {
+  if (n.nodeType === 3) return n.data.length;
+  if (n.nodeName === 'BR') return 0;
+  let t = 0;
+  for (const c of n.childNodes) t += lenOf(c);
+  return t;
+}
+
+function offsetOf(rootEl, node, off) {
+  let acc = 0, out = null;
+  (function walk(n) {
+    if (out !== null) return;
+    if (n === node) {
+      if (n.nodeType === 3) out = acc + off;
+      else {
+        let t = 0;
+        const kids = n.childNodes;
+        for (let i = 0; i < off && i < kids.length; i++) t += lenOf(kids[i]);
+        out = acc + t;
+      }
+      return;
+    }
+    if (n.nodeType === 3) { acc += n.data.length; return; }
+    if (n.nodeName === 'BR') return;
+    for (const c of n.childNodes) { walk(c); if (out !== null) return; }
+  })(rootEl);
+  return out;
+}
+
+function readOffsets(el) {
+  const sel = getSelection();
+  if (!sel || !sel.rangeCount) return null;
+  if (!el.contains(sel.anchorNode) || !el.contains(sel.focusNode)) return null;
+  const a = offsetOf(el, sel.anchorNode, sel.anchorOffset);
+  const b = offsetOf(el, sel.focusNode, sel.focusOffset);
+  if (a == null || b == null) return null;
+  return { start: Math.min(a, b), end: Math.max(a, b) };
+}
+
+function pointAt(el, offset) {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let acc = 0, node;
+  const target = Math.max(0, offset);
+  while ((node = walker.nextNode())) {
+    if (acc + node.data.length >= target) return [node, Math.min(node.data.length, target - acc)];
+    acc += node.data.length;
+  }
+  return null;
+}
+
+function setSel(el, start, end) {
+  const sel = getSelection();
+  const a = pointAt(el, start);
+  const b = pointAt(el, end);
+  if (!a || !b) {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    range.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    return;
+  }
+  const range = document.createRange();
+  range.setStart(a[0], a[1]);
+  range.setEnd(b[0], b[1]);
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+function setCaret(el, offset) {
+  setSel(el, offset, offset);
+}
+
+/* ---------------- 渲染 ---------------- */
+const rowBy = (id) => (id === 'title' ? state.title : state.rows.find((r) => r.id === id));
+const elOf = (id) => (id === 'title' ? titleEl : olEl.querySelector(`.tx[data-id="${id}"]`));
+const activeRow = () => rowBy(state.activeId);
+const activeEl = () => elOf(state.activeId);
+
+function rowHTML(r, i, rows, kids) {
+  const lv = r.level || 0;
+  const style = r.style == null ? 3 : r.style;
+  const cls = ['ln', r.todo ? 'todo' : '', r.done ? 'done' : '', r.collapsed ? 'folded' : '',
+    OLD && r.id === state.activeId ? 'on' : '']
+    .filter(Boolean).join(' ');
+
+  /* 每一层一根竖线；这一行是某层最后一个后代时，只画到圆点 */
+  let gd = '';
+  for (let k = 0; k < lv; k++) {
+    const cont = rows[i + 1] && rows[i + 1].level > k;
+    gd += `<i${cont ? '' : ' data-last="1"'} style="left:${k * 28 + 10}px;height:${cont ? '100%' : '50%'}"></i>`;
+  }
+
+  const caret = kids
+    ? `<button class="caret" data-act="fold" data-id="${r.id}" aria-label="${r.collapsed ? '展开' : '折叠'}子主题" aria-expanded="${!r.collapsed}"><i></i></button>`
+    : '';
+
+  return `<div class="${cls}" data-id="${r.id}" data-lv="${lv}" data-style="${style}" style="--lv:${lv}">`
+    + `<span class="gd">${gd}</span>`
+    + caret
+    + '<span class="bul"><i class="rg"></i><i class="dot"></i></span>'
+    + (r.todo ? `<button class="chk" data-act="check" data-id="${r.id}" role="checkbox" aria-checked="${!!r.done}" aria-label="待办"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.4 8.35 2.4 2.4 5-5.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : '')
+    + `<div class="tx" contenteditable="${state.editing}" spellcheck="false" data-id="${r.id}" role="textbox" aria-label="正文">${rich(r)}</div>`
+    + '</div>'
+    + (r.desc ? `<div class="desc" style="--lv:${lv}">${esc(r.desc)}</div>` : '');
+}
+
+/** 折叠掉的分支不参与渲染 */
+function visibleRows() {
+  const out = [];
+  let cut = -1;
+  for (const r of state.rows) {
+    if (cut >= 0) {
+      if (r.level > cut) continue;
+      cut = -1;
+    }
+    out.push(r);
+    if (r.collapsed) cut = r.level;
+  }
+  return out;
+}
+
+const dotCenter = (ln) => {
+  const d = ln.querySelector('.dot');
+  const r = d.getBoundingClientRect();
+  return r.top + r.height / 2;
+};
+
+/**
+ * 竖线两端的留白要一样：上端离父级圆点多少，下端就离下一个圆点多少。
+ * 留白从父行底部到圆点中心量出来（各层级行高不同，不能写死），
+ * 再把「最后一个后代」的那截线延长到「下一个圆点 - 同样的留白」。
+ */
+function fixGuides() {
+  const rows = [...olEl.children].filter((el) => el.classList.contains('ln'));
+  rows.forEach((ln, i) => {
+    const lv = +ln.dataset.lv;
+    const next = rows[i + 1];
+    if (!lv || !next) return;
+    const nlv = +next.dataset.lv;
+    const box = ln.getBoundingClientRect();
+    const marks = [...ln.querySelectorAll('.gd i')];
+    marks.filter((el) => el.hasAttribute('data-last')).forEach((el) => {
+      const k = marks.indexOf(el);
+      if (nlv !== k) return;
+      let parent = null;
+      for (let j = i; j >= 0; j--) {
+        if (+rows[j].dataset.lv === k) { parent = rows[j]; break; }
+      }
+      if (!parent) return;
+      const gap = parent.getBoundingClientRect().bottom - dotCenter(parent);
+      const end = dotCenter(next) - gap;
+      const height = Math.round(end - box.top);
+      if (height > 0) el.style.height = height + 'px';
+    });
+  });
+}
+
+function render() {
+  titleEl.textContent = '';
+  titleEl.innerHTML = rich(state.title);
+  titleEl.setAttribute('contenteditable', String(state.editing));
+  const rows = visibleRows();
+  const kidSet = new Set();
+  state.rows.forEach((r, i) => { if (state.rows[i + 1] && state.rows[i + 1].level > r.level) kidSet.add(r.id); });
+  olEl.innerHTML = rows.map((r, i) => rowHTML(r, i, rows, kidSet.has(r.id))).join('');
+  fixGuides();
+  barEl.dataset.editing = state.editing ? '1' : '0';
+  refreshUI();
+}
+
+function renderRow(id) {
+  const node = rowBy(id);
+  const el = elOf(id);
+  if (!node || !el) return;
+  el.innerHTML = rich(node);
+  const ln = el.closest('.ln');
+  if (ln) ln.classList.toggle('done', !!node.done);
+  fixGuides();
+  refreshUI();
+}
+
+function refreshUI() {
+  const node = activeRow();
+  const range = savedRange && savedRange.id === state.activeId ? savedRange : null;
+  const fv = node && range ? fmtOfRange(node, range.start, range.end) : null;
+  const pick = (key) => (fv && fv[key] !== undefined
+    ? fv[key]
+    : node ? fmtAt(node, range ? range.end : 0, key) : undefined);
+  for (const btn of $$('[data-act="fmt"]')) {
+    const v = pick(btn.dataset.f);
+    btn.classList.toggle('on', !!v);
+    btn.setAttribute('aria-pressed', String(!!v));
+    btn.disabled = !node;
+  }
+  const co = $('.row-fmt .co');
+  const hl = $('.row-fmt .hl');
+  const color = node ? pick('color') : '';
+  const mark = node ? pick('mark') : '';
+  co.style.setProperty('--co', color || '#D64545');
+  hl.style.setProperty('--hl', mark || '#FFD84D');
+  const blockOK = !!node && state.activeId !== 'title';
+  for (const btn of $$('[data-act="indent"],[data-act="outdent"],[data-act="todo"],[data-act="panel"][data-p="node"]')) {
+    btn.disabled = !blockOK;
+  }
+  const todoBtn = $('[data-act="todo"]');
+  if (todoBtn) todoBtn.setAttribute('aria-pressed', String(!!node?.todo));
+  /* 能不能缩进看有没有同级的上一行；能就深色，不能就浅色 */
+  const rows = visibleRows();
+  const idx = node ? rows.indexOf(node) : -1;
+  const prev = idx > 0 ? rows[idx - 1] : null;
+  const canIn = blockOK && !!prev && prev.level === node.level;
+  const canOut = blockOK && !!node.level;
+  const outdent = $('[data-act="outdent"]');
+  if (outdent) outdent.disabled = !canOut;
+  const indent = $('[data-act="indent"]');
+  if (indent) indent.disabled = !canIn;
+  if (DEBUG) {
+    const r = node;
+    const vv = window.visualViewport;
+    const geo = vv ? `kb ${kb} / vv ${Math.round(vv.height)} / inner ${window.innerHeight} / off ${Math.round(vv.offsetTop)}` : `kb ${kb}`;
+    dbgEl.textContent = (r
+      ? `${r.id} lv${r.level || 0}${range ? ` sel ${range.start}-${range.end}` : ''}\n`
+        + JSON.stringify(fullRuns(r.text, r.runs).filter((x) => Object.keys(x.fmt).length))
+      : '—') + '\n' + geo;
+  }
+}
+
+/* ---------------- 键盘 / 滚动 ---------------- */
+let kb = 0;
+let toolbarUp = false;
+let savedRange = null;
+let settleToken = 0;
+
+function measureKb() {
+  if (DEBUG && window.__kb != null) return Math.max(0, Number(window.__kb) || 0);
+  if (FORCE_KB != null) return FORCE_KB;
+  const vv = window.visualViewport;
+  if (!vv) return 0;
+  return Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+}
+
+let scrollRaf = 0;
+function animateScroll(to, dur) {
+  cancelAnimationFrame(scrollRaf);
+  const from = docEl.scrollTop;
+  const max = Math.max(0, docEl.scrollHeight - docEl.clientHeight);
+  const target = Math.max(0, Math.min(max, to));
+  if (dur < 16 || reduceMotion) { docEl.scrollTop = target; return; }
+  const t0 = performance.now();
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / dur);
+    const e = 1 - Math.pow(1 - k, 3);
+    docEl.scrollTop = from + (target - from) * e;
+    if (k < 1) scrollRaf = requestAnimationFrame(step);
+  };
+  scrollRaf = requestAnimationFrame(step);
+}
+
+/** 只在「被编辑的那一行会被挡住」时轻轻滚一点；绝不整体重排 */
+function reveal(animate = true) {
+  const el = activeEl();
+  if (!el) return;
+  const panelH = panelEl.hidden ? 0 : panelEl.offsetHeight;
+  const covered = kb + (toolbarUp ? toolbarHeight() : 0) + panelH;
+  const topEdge = barEl.getBoundingClientRect().bottom + 6;
+  const bottomEdge = window.innerHeight - covered - 14;
+  const box = el.getBoundingClientRect();
+  let delta = 0;
+  if (box.bottom > bottomEdge) delta = box.bottom - bottomEdge;
+  else if (box.top < topEdge) delta = box.top - topEdge;
+  if (!delta) return;
+  if (OLD) { docEl.scrollTop += delta; return; }
+  animateScroll(docEl.scrollTop + delta, animate ? 340 : 0);
+}
+
+function toolbarHeight() {
+  return toolbar.offsetHeight || 84;
+}
+
+let hintTimer = 0;
+function hideHint() {
+  if (!hintEl) return;
+  hintEl.classList.add('gone');
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => { hintEl.style.display = 'none'; }, 500);
+}
+
+/** 等键盘落定再让工具栏浮上来：这样「慢半拍」是能控制的，键盘本身的速度控制不了 */
+function showToolbar() {
+  if (OLD) { commitToolbar(); return; }
+  const token = ++settleToken;
+  const t0 = performance.now();
+  let last = -1, stable = 0;
+  const tick = () => {
+    if (token !== settleToken) return;
+    const k = measureKb();
+    if (k === last) stable++; else { stable = 0; last = k; }
+    const waited = performance.now() - t0;
+    /* 键盘还在长个子的时候（k 一直在变）先别动；落定后再等两帧 */
+    /* 没量到键盘时多等一会儿：地址栏残差会先到，真键盘晚一步 */
+    const settled = k > 0 ? stable >= 2 : waited >= 260;
+    if (waited >= 110 && settled) { commitToolbar(); return; }
+    if (waited > 1200) { commitToolbar(); return; }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+let kbPoll = 0;
+
+function commitToolbar() {
+  kb = kbValue();
+  root.style.setProperty('--kb', kb + 'px');
+  toolbarUp = true;
+  toolbar.classList.add('up');
+  document.body.classList.add('kb-on');
+  switcher.classList.add('away');
+  /* 工具栏落位后再校正一次视线，动画 260ms 起飞 */
+  setTimeout(() => { if (toolbarUp) reveal(true); }, 40);
+  /* 只要工具栏还挂着就一直盯键盘高度：安卓收键盘不一定会发 resize，
+     停了轮询就会出现「没键盘、工具栏还在」 */
+  clearInterval(kbPoll);
+  kbPoll = setInterval(syncKb, 150);
+}
+
+function hideToolbar() {
+  settleToken++;
+  clearInterval(kbPoll);
+  toolbarUp = false;
+  toolbar.classList.remove('up');
+  panelEl.hidden = true;
+  panelEl.innerHTML = '';
+  switcher.classList.remove('away');
+  document.body.classList.remove('kb-on');
+  root.style.setProperty('--kb', '0px');
+  kb = 0;
+}
+
+/* 小于这个数就不算键盘：地址栏、导航栏收起都会留下几十像素的残差 */
+const KB_MIN = 120;
+
+/** 把残差抹平成 0，只留下真正的键盘高度 */
+function kbValue() {
+  const raw = measureKb();
+  return raw < KB_MIN ? 0 : raw;
+}
+
+function syncKb() {
+  if (!toolbarUp) return;
+  /* 焦点已经不在正文里，工具栏就没理由留着 */
+  const focused = document.activeElement;
+  if (!focused || !focused.closest || !focused.closest('.tx')) { hideToolbar(); return; }
+  const next = kbValue();
+  if (next === kb) return;
+  /* 安卓按返回键收键盘时输入框不会失焦：只要键盘高度掉到「没有」这一档，
+     工具栏就必须跟着收，否则会出现「没键盘、底部却挂着一排按钮」 */
+  if (next === 0 && kb >= KB_MIN) {
+    focused.blur();
+    hideToolbar();
+    return;
+  }
+  kb = next;
+  root.style.setProperty('--kb', kb + 'px');
+  reveal(true);
+}
+
+window.visualViewport?.addEventListener('resize', syncKb);
+window.visualViewport?.addEventListener('scroll', syncKb);
+window.addEventListener('resize', syncKb);
+
+/* ---------------- 与编辑器交互 ---------------- */
+function focusRow(id, offset) {
+  const el = elOf(id);
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  if (offset != null) setCaret(el, offset);
+}
+
+function onFocusIn(e) {
+  const el = e.target.closest?.('.tx');
+  if (!el) return;
+  const id = el.dataset.id || (el === titleEl ? 'title' : null);
+  if (!id) return;
+  if (pendingSel && pendingSel.id !== id) pendingSel = null;
+  state.activeId = id;
+  hideHint();
+  if (OLD) {
+    for (const ln of $$('.ln', olEl)) ln.classList.toggle('on', ln.dataset.id === id);
+  }
+  const r = readOffsets(el);
+  savedRange = r ? { id, ...r } : savedRange;
+  refreshUI();
+  showToolbar();
+}
+
+function onFocusOut() {
+  setTimeout(() => {
+    if (toolbarUp && !docEl.contains(document.activeElement) && !toolbar.contains(document.activeElement)
+      && !(document.activeElement === panelEl || panelEl.contains(document.activeElement))) {
+      hideToolbar();
+    }
+  }, 170);
+}
+
+document.addEventListener('selectionchange', () => {
+  const el = activeEl();
+  if (!el || !el.contains(document.activeElement) && document.activeElement !== el) return;
+  const r = readOffsets(el);
+  if (r) savedRange = { id: state.activeId, ...r };
+  refreshUI();
+});
+
+function onInput(e) {
+  const el = e.target.closest?.('.tx');
+  if (!el) return;
+  const id = el.dataset.id || (el === titleEl ? 'title' : null);
+  const node = rowBy(id);
+  if (!node) return;
+  syncText(node, el.textContent);
+  const r = readOffsets(el);
+  if (r) savedRange = { id, ...r };
+  reveal(false);
+}
+
+function onKeyDown(e) {
+  const el = e.target.closest?.('.tx');
+  if (!el) return;
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    splitAtCaret(el);
+    return;
+  }
+  if (e.key === 'Backspace') {
+    const r = readOffsets(el);
+    if (r && r.start === 0 && r.end === 0) {
+      const id = el.dataset.id || (el === titleEl ? 'title' : null);
+      if (id === 'title') return;
+      e.preventDefault();
+      removeRow(id);
+    }
+  }
+}
+
+function splitAtCaret(el) {
+  const id = el.dataset.id || (el === titleEl ? 'title' : null);
+  if (id === 'title') { focusRow(state.rows[0]?.id, 0); return; }
+  const node = rowBy(id);
+  const idx = state.rows.indexOf(node);
+  const r = readOffsets(el) || { start: node.text.length, end: node.text.length };
+  const head = node.text.slice(0, r.start);
+  const tailText = node.text.slice(r.end);
+  const runsHead = [];
+  const runsTail = [];
+  for (const run of fullRuns(node.text, node.runs)) {
+    const s = Math.max(run.start, 0), e = Math.min(run.end, r.start);
+    if (e > s) runsHead.push({ start: s, end: e, fmt: run.fmt });
+    const s2 = Math.max(run.start, r.end), e2 = run.end;
+    if (e2 > s2) runsTail.push({ start: s2 - r.end, end: e2 - r.end, fmt: run.fmt });
+  }
+  node.text = head;
+  node.runs = runsHead;
+  const next = R(node.level, tailText, { runs: runsTail, todo: node.todo, done: false });
+  state.rows.splice(idx + 1, 0, next);
+  state.activeId = next.id;
+  render();
+  focusRow(next.id, 0);
+}
+
+function removeRow(id) {
+  const idx = state.rows.findIndex((r) => r.id === id);
+  if (idx < 0) return;
+  if (state.rows.length <= 1) return;
+  const prev = state.rows[idx - 1] || state.rows[idx + 1];
+  state.rows.splice(idx, 1);
+  state.activeId = prev.id;
+  render();
+  focusRow(prev.id, prev.text.length);
+}
+
+function addRow() {
+  if (state.activeId === 'title' || !state.activeId) {
+    const row = R(0, '');
+    state.rows.unshift(row);
+    state.activeId = row.id;
+    render();
+    focusRow(row.id, 0);
+    return;
+  }
+  const node = activeRow();
+  const idx = state.rows.indexOf(node);
+  const row = R(node.level, '');
+  state.rows.splice(idx + 1, 0, row);
+  state.activeId = row.id;
+  render();
+  focusRow(row.id, 0);
+}
+
+function setLevel(delta) {
+  const node = activeRow();
+  if (!node || state.activeId === 'title') return;
+  const rows = visibleRows();
+  const idx = rows.indexOf(node);
+  if (delta > 0) {
+    const prev = rows[idx - 1];
+    if (!prev || prev.level !== node.level) return;
+  } else if (!node.level) return;
+  const el = activeEl();
+  const r = readOffsets(el);
+  node.level = clamp((node.level || 0) + delta, 0, 9);
+  render();
+  focusRow(node.id, r ? r.end : node.text.length);
+}
+
+function toggleTodo() {
+  const node = activeRow();
+  if (!node || state.activeId === 'title') return;
+  node.todo = !node.todo;
+  if (!node.todo) node.done = false;
+  render();
+  focusRow(node.id, node.text.length);
+}
+
+/* ---------------- 格式 ---------------- */
+function selRange(node) {
+  if (savedRange && savedRange.id === node.id && savedRange.start !== savedRange.end) return savedRange;
+  return null;
+}
+
+/** 取当前该用的范围：活的选区优先，其次上次记住的非空选区 */
+function liveRange(node) {
+  const el = activeEl();
+  const live = el ? readOffsets(el) : null;
+  const withId = (r) => (r ? { id: node.id, start: r.start, end: r.end } : null);
+  if (live && live.start !== live.end) return withId(live);
+  if (savedRange && savedRange.id === node.id && savedRange.start !== savedRange.end) return savedRange;
+  return withId(live) || savedRange;
+}
+
+/** 改完格式把选区原样还回去：手机上重新拖一次选区太贵了 */
+let pendingSel = null;
+let pendingUntil = 0;
+
+function restoreAfterFormat(node, hasSel, start, end, caret) {
+  renderRow(node.id);
+  const put = () => {
+    const el = elOf(node.id);
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    if (hasSel) setSel(el, start, end);
+    else setCaret(el, caret);
+  };
+  put();
+  /* 这一次点击的后续默认动作（mouseup / click）还会再把选区挪走一次，
+     只补一帧会被踩掉；所以挂一个短窗口，事件末尾再落一次。 */
+  pendingSel = hasSel ? { id: node.id, start, end } : { id: node.id, caret };
+  pendingUntil = performance.now() + 600;
+  requestAnimationFrame(() => requestAnimationFrame(put));
+  setTimeout(put, 0);
+  setTimeout(put, 90);
+  savedRange = hasSel
+    ? { id: node.id, start, end }
+    : { id: node.id, start: caret, end: caret };
+  refreshUI();
+}
+
+function reassert() {
+  if (!pendingSel || performance.now() > pendingUntil) return;
+  const el = elOf(pendingSel.id);
+  if (!el) { pendingSel = null; return; }
+  if (pendingSel.end != null) setSel(el, pendingSel.start, pendingSel.end);
+  else setCaret(el, pendingSel.caret);
+}
+document.addEventListener('pointerup', reassert, true);
+document.addEventListener('mouseup', reassert, true);
+document.addEventListener('click', reassert, true);
+
+function applyFormat(key, value) {
+  const node = activeRow();
+  if (!node) return;
+  const r = liveRange(node);
+  const hasSel = !!(r && r.start !== r.end);
+  let start, end;
+  if (hasSel) { start = r.start; end = r.end; }
+  else { start = 0; end = node.text.length; }
+  if (start >= end) { refreshUI(); return; }
+  /* 整行加高亮时把首尾空白剃掉，避免色带拖到行尾像整行 */
+  if (hasSel === false && (key === 'mark' || key === 'color')) {
+    while (start < end && /\s/.test(node.text[start])) start++;
+    while (end > start && /\s/.test(node.text[end - 1])) end--;
+  }
+  writeRuns(node, start, end, key, value);
+  restoreAfterFormat(node, hasSel, start, end, r ? r.end : node.text.length);
+}
+
+function toggleFmt(key) {
+  const node = activeRow();
+  if (!node) return;
+  const r = liveRange(node);
+  const hasSel = !!(r && r.start !== r.end);
+  const range = hasSel ? r : { start: 0, end: node.text.length };
+  if (range.start >= range.end) { refreshUI(); return; }
+  const current = hasSel
+    ? (fmtOfRange(node, range.start, range.end) || {})[key]
+    : fmtAt(node, Math.max(0, range.end - 1), key);
+  writeRuns(node, range.start, range.end, key, current ? null : true);
+  restoreAfterFormat(node, hasSel, range.start, range.end, r ? r.end : node.text.length);
+}
+
+function setStyle(value) {
+  const node = activeRow();
+  if (!node || state.activeId === 'title') return;
+  node.style = value;
+  const caret = (readOffsets(activeEl()) || { end: node.text.length }).end;
+  render();
+  focusRow(node.id, caret);
+  savedRange = { id: node.id, start: caret, end: caret };
+  refreshUI();
+  /* 换了档位按钮要跟着亮，不然四个按钮全停在「正文」上 */
+  if (panelKind === 'style') showPanel('style');
+  reveal(true);
+}
+
+/* ---------------- 面板 ---------------- */
+let panelKind = null;
+
+function openPanel(kind) {
+  const next = panelKind === kind ? null : kind;
+  if (!next) { closePanel(); return; }
+  showPanel(next);
+}
+
+/** 改完颜色要把面板留在原地：不然想试第二个颜色还得再点开一次 */
+function showPanel(kind) {
+  panelKind = kind;
+  const titles = { mark: '高亮颜色', color: '文字颜色', style: '文字样式', node: '主题操作' };
+  let body = '';
+  if (panelKind === 'mark' || panelKind === 'color') {
+    const isMark = panelKind === 'mark';
+    const colors = isMark ? PALETTE_MARK : PALETTE_TEXT;
+    const names = isMark ? MARK_NAMES : TEXT_NAMES;
+    const node = activeRow();
+    const r = readOffsets(activeEl()) || savedRange;
+    const cur = node ? (r && r.start !== r.end ? (fmtOfRange(node, r.start, r.end) || {})[panelKind] : fmtAt(node, r ? r.end : 0, panelKind)) : '';
+    body = `<div class="palette">${colors.map((c, i) => `<button data-act="pick" data-k="${panelKind}" data-v="${c}" aria-label="${names[i]}" aria-pressed="${cur === c}"><span class="swatch" style="--c:${c}"></span></button>`).join('')}</div>`
+      + `<button class="p-clear" data-act="pick" data-k="${panelKind}" data-v="" aria-pressed="${!cur}">${isMark ? '清除高亮' : '恢复默认颜色'}</button>`;
+  } else if (panelKind === 'style') {
+    const node = activeRow();
+    const cur = node ? (node.style == null ? 3 : node.style) : 3;
+    body = `<div class="p-choices">${['H1', 'H2', 'H3', 'T'].map((label, v) => `<button class="st" data-act="style" data-v="${v}" aria-pressed="${cur === v}" aria-label="${['一级标题', '二级标题', '三级标题', '正文'][v]}">${label}</button>`).join('')}</div>`;
+  } else {
+    const node = activeRow();
+    const idx = state.rows.indexOf(node);
+    const canUp = idx > 0 && state.rows[idx - 1].level === node.level;
+    const canDown = idx >= 0 && state.rows[idx + 1] && state.rows[idx + 1].level === node.level;
+    body = `<div class="p-choices">
+      <button data-act="move" data-d="-1"${canUp ? '' : ' disabled'}>上移</button>
+      <button data-act="move" data-d="1"${canDown ? '' : ' disabled'}>下移</button>
+      <button class="danger" data-act="del"${state.rows.length <= 1 ? ' disabled' : ''}>删除主题</button>
+    </div>`;
+  }
+  panelEl.innerHTML = `<div class="p-head"><b>${titles[panelKind]}</b><button class="p-close" data-act="close-panel" aria-label="收起">`
+    + '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="m4.5 4.5 7 7m0-7-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>'
+    + '</button></div>' + body;
+  panelEl.hidden = false;
+  setTimeout(() => reveal(true), 30);
+}
+
+function closePanel() {
+  panelKind = null;
+  panelEl.hidden = true;
+  panelEl.innerHTML = '';
+  reveal(true);
+}
+
+/* ---------------- 手势：按下即触发，且不抢走编辑区的焦点 ---------------- */
+function bindTap(container, handler) {
+  /* 只 preventDefault 指针事件不够：Chrome 仍会把正文里的选区挪到按钮上。
+     mousedown 的默认动作才是「点一下就把选区清掉」的源头。 */
+  container.addEventListener('mousedown', (e) => e.preventDefault(), { passive: false });
+  let pending = null;
+  container.addEventListener('pointerdown', (e) => {
+    const btn = e.target.closest('button, [data-act]');
+    if (!btn || btn.disabled) return;
+    /* 先把光标/选区记下来，再动 DOM；preventDefault 让编辑区不失焦、键盘不闪 */
+    const el = activeEl();
+    const r = el ? readOffsets(el) : null;
+    if (r && r.start !== r.end) savedRange = { id: state.activeId, ...r };
+    e.preventDefault();
+    pending = { btn, x: e.clientX, y: e.clientY, moved: false };
+  }, { passive: false });
+  /* 工具栏要能横向翻：手一划就别当成点击 */
+  container.addEventListener('pointermove', (e) => {
+    if (!pending) return;
+    if (Math.abs(e.clientX - pending.x) > 8 || Math.abs(e.clientY - pending.y) > 8) pending.moved = true;
+  }, { passive: true });
+  container.addEventListener('pointerup', () => {
+    const hit = pending;
+    pending = null;
+    if (hit && !hit.moved) handler(hit.btn);
+  });
+  container.addEventListener('pointercancel', () => { pending = null; });
+}
+
+bindTap(toolbar, (btn) => {
+  const act = btn.dataset.act;
+  if (act === 'fmt') { toggleFmt(btn.dataset.f); return; }
+  if (act === 'panel') { openPanel(btn.dataset.p); return; }
+  if (act === 'add') { addRow(); return; }
+  if (act === 'indent') { setLevel(1); return; }
+  if (act === 'outdent') { setLevel(-1); return; }
+  if (act === 'todo') { toggleTodo(); return; }
+});
+
+bindTap(panelEl, (btn) => {
+  const act = btn.dataset.act;
+  if (act === 'pick') {
+    const key = btn.dataset.k;
+    applyFormat(key, btn.dataset.v || null);
+    showPanel(key);
+    return;
+  }
+  if (act === 'style') { setStyle(Number(btn.dataset.v)); return; }
+  if (act === 'close-panel') { closePanel(); return; }
+  if (act === 'move') {
+    const node = activeRow();
+    const idx = state.rows.indexOf(node);
+    const to = idx + Number(btn.dataset.d);
+    if (idx < 0 || to < 0 || to >= state.rows.length) return;
+    const caret = (readOffsets(activeEl()) || { end: node.text.length }).end;
+    state.rows.splice(idx, 1);
+    state.rows.splice(to, 0, node);
+    render();
+    focusRow(node.id, caret);
+    return;
+  }
+  if (act === 'del') {
+    const node = activeRow();
+    if (node) removeRow(node.id);
+    closePanel();
+  }
+});
+
+/* 点正文以外的地方（顶栏、空白、原型开关）就结束编辑：
+   不等人失焦——安卓点空白经常不失焦，键盘却没了 */
+document.addEventListener('pointerdown', (e) => {
+  if (!toolbarUp) return;
+  if (e.target.closest('.tx, .toolbar, .panel, .caret, .chk')) return;
+  document.activeElement?.blur?.();
+  hideToolbar();
+}, true);
+
+/* 待办方框 / 折叠箭头 / 老模式的「编辑」 */
+docEl.addEventListener('pointerup', (e) => {
+  const chk = e.target.closest('[data-act="check"]');
+  if (chk) {
+    const node = rowBy(chk.dataset.id);
+    if (node) { node.done = !node.done; renderRow(node.id); }
+    return;
+  }
+  const fold = e.target.closest('[data-act="fold"]');
+  if (fold) {
+    const node = rowBy(fold.dataset.id);
+    if (!node) return;
+    node.collapsed = !node.collapsed;
+    const keep = state.activeId === 'title' || visibleRows().some((r) => r.id === state.activeId)
+      ? state.activeId : null;
+    render();
+    if (keep) focusRow(keep, null);
+    else hideToolbar();
+  }
+});
+$('#editBtn').addEventListener('click', () => {
+  state.editing = true;
+  state.activeId = state.rows[0]?.id || null;
+  render();
+  focusRow(state.rows[0]?.id, 0);
+});
+
+docEl.addEventListener('focusin', onFocusIn);
+docEl.addEventListener('focusout', onFocusOut);
+docEl.addEventListener('input', onInput);
+docEl.addEventListener('keydown', onKeyDown);
+
+/* 空行点空白也要能落光标 */
+docEl.addEventListener('pointerup', (e) => {
+  const tx = e.target.closest('.tx');
+  if (!tx) return;
+  if (document.activeElement === tx) return;
+  setTimeout(() => {
+    if (document.activeElement !== tx) {
+      tx.focus({ preventScroll: true });
+      const node = rowBy(tx.dataset.id || 'title');
+      setCaret(tx, node ? node.text.length : 0);
+    }
+  }, 0);
+});
+
+/* 原型开关 */
+switcher.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-v]');
+  if (!btn) return;
+  const next = btn.dataset.v;
+  if (next === (OLD ? 'old' : 'new')) return;
+  const q = new URLSearchParams(location.search);
+  q.set('v', next);
+  location.search = q.toString();
+});
+
+/* ---------------- 启动 ---------------- */
+render();
+const cur = OLD ? 'old' : 'new';
+for (const btn of $$('button[data-v]', switcher)) btn.classList.toggle('on', btn.dataset.v === cur);
+root.style.setProperty('--kb', '0px');
+
+/* 桌面预览时用一块灰条顶替系统键盘；真机上被真键盘盖住，不参与布局 */
+if (FORCE_KB != null) {
+  const sim = document.createElement('div');
+  sim.className = 'kbsim';
+  sim.style.height = FORCE_KB + 'px';
+  sim.textContent = '模拟键盘 ' + FORCE_KB + 'px';
+  document.body.appendChild(sim);
+}
+if (OLD) {
+  $$('.tx').forEach((el) => { el.contentEditable = 'false'; });
+} else {
+  setTimeout(hideHint, 4200);
+}
+</script>
+</body>
+</html>

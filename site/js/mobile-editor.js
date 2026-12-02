@@ -1,9 +1,10 @@
 import * as model from './model.js';
 import { readText } from './util.js';
 import { outlineHTML, fixGuides } from './views/outline.js';
+import { DEFAULT_COLOR_SWATCH, DEFAULT_MARK_SWATCH } from './constants.js';
 import {
-  TOGGLE_KEYS, getSelectionOffsets, setSelectionOffsets, readEditorText, updateRichText,
-  applyInlineFormat, inlineFormatValue, splitRichText,
+  TOGGLE_KEYS, getSelectionOffsets, setSelectionOffsets, updateRichText,
+  applyInlineFormat, inlineFormatValue, splitRichText, renderRichText,
 } from './rich-text.js';
 
 function inlineValue(node, range, key) {
@@ -11,11 +12,16 @@ function inlineValue(node, range, key) {
   return inlineFormatValue(node, range.start, range.end, key);
 }
 
-const lineSelector = '.mi-ol .tx';
-const editorSelector = '.mi-title, .mi-ol .tx, .mi-ol .tx-desc';
-const historyLimit = 30;
+  const lineSelector = '.mi-ol .tx';
+  const editorSelector = '.mi-title, .mi-ol .tx, .mi-ol .tx-desc';
+  /* 顶栏 / 工具栏 / 面板里的控件：点它们不算「离开正文」 */
+  const chromeSelector = '.mi-bar, .mi-toolbar, .mi-doc-panel';
+  const historyLimit = 30;
 /* 输入法确认候选后，浏览器可能紧接着发一个 isComposing=false 的回车 */
 const imeGuardMs = 120;
+/* 小于这个数就不算键盘：地址栏、导航栏收起都会留下几十像素的残差 */
+const kbMin = 120;
+const toolbarHeight = 46;
 
 function matchingTopics(outline, title, query) {
   const needle = query.trim().toLowerCase();
@@ -39,24 +45,39 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
   const histories = new Map();
   let composing = false;
   let compositionElement = null;
-  let inputEdit = null;
   let pending = null;
   let pasteText = null;
   let cachedSelection = null;
-  let scrollBack = null;
   let lastComposedAt = 0;
-  let viewportFrame = 0;
+  let settleToken = 0;
+  let kbPoll = 0;
+  let kb = 0;
+  let toolbarUp = false;
+  let scrollFrame = 0;
+  let pendingSel = null;
+  let pendingUntil = 0;
 
   const body = () => root.querySelector('.mi-doc-body');
+  const shell = () => root.querySelector('.mi--doc');
+  const toolbar = () => root.querySelector('.mi-toolbar');
+  const panelEl = () => root.querySelector('.mi-doc-panel');
   const outline = () => root.querySelector('.mi-ol');
   const lines = () => [...root.querySelectorAll(lineSelector)];
   const lineId = (element) => element?.closest('.ln')?.dataset.nid;
   const byId = (id) => lines().find((element) => lineId(element) === id);
+  /** 以实际焦点为准：程序化聚焦不一定发 focusin，只认 ui.mLine 会停在上一行 */
+  const focusId = () => {
+    const element = document.activeElement;
+    if (element?.matches?.(editorSelector) && body()?.contains(element)) return lineId(element) || 'title';
+    return ui.mLine;
+  };
   const active = () => {
     const rows = current()?.outline;
-    const index = rows?.findIndex((node) => node.id === ui.mLine) ?? -1;
+    const id = focusId();
+    const index = rows?.findIndex((node) => node.id === id) ?? -1;
     return index < 0 ? null : { rows, index, node: rows[index] };
   };
+  const activeElement = () => (focusId() === 'title' ? root.querySelector('.mi-title') : byId(focusId()));
 
   function history() {
     const id = current()?.id;
@@ -74,14 +95,15 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
   }
 
   function selection() {
-    const element = byId(ui.mLine);
+    const id = focusId();
+    const element = id === 'title' ? root.querySelector('.mi-title') : byId(id);
     const range = element && getSelectionOffsets(element);
-    return range ? { id: ui.mLine, ...range } : cachedSelection?.id === ui.mLine ? cachedSelection : null;
+    return range ? { id: id || 'title', ...range } : cachedSelection?.id === (id || 'title') ? cachedSelection : null;
   }
 
   function snapshot() {
     const { name, outline: rows } = current();
-    return { name, rows: structuredClone(rows), id: ui.mLine, selection: selection() };
+    return { name, rows: structuredClone(rows), id: focusId(), selection: selection() };
   }
 
   function record(group = null) {
@@ -96,18 +118,192 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     refreshHistory();
   }
 
+  /* ---------- 软键盘与工具栏 ---------- */
+  function measureKb() {
+    const vv = window.visualViewport;
+    if (!vv) return 0;
+    return Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+  }
+
+  /** 把地址栏、导航栏收起留下的几十像素残差抹平成 0 */
+  const kbValue = () => (measureKb() < kbMin ? 0 : measureKb());
+
+  function applyKb(next) {
+    kb = next;
+    shell()?.style.setProperty('--mi-kb', `${kb}px`);
+  }
+
+  function animateScroll(to, duration = 340) {
+    cancelAnimationFrame(scrollFrame);
+    const scroller = body();
+    if (!scroller) return;
+    const from = scroller.scrollTop;
+    const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    const target = Math.max(0, Math.min(max, to));
+    if (duration < 16 || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      scroller.scrollTop = target;
+      return;
+    }
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / duration);
+      const ease = 1 - (1 - k) ** 3;
+      scroller.scrollTop = from + (target - from) * ease;
+      if (k < 1) scrollFrame = requestAnimationFrame(step);
+    };
+    scrollFrame = requestAnimationFrame(step);
+  }
+
+  /** 只在「被编辑的那一行会被挡住」时轻轻滚一点；绝不整体重排 */
+  function reveal(animate = true) {
+    const element = activeElement();
+    const scroller = body();
+    if (!element || !scroller) return;
+    const panelHeight = panelEl()?.offsetHeight || 0;
+    const covered = kb + (toolbarUp ? toolbarHeight : 0) + panelHeight;
+    const bounds = scroller.getBoundingClientRect();
+    const topEdge = bounds.top + 8;
+    const bottomEdge = window.innerHeight - covered - 14;
+    const box = element.getBoundingClientRect();
+    let delta = 0;
+    if (box.bottom > bottomEdge) delta = box.bottom - bottomEdge;
+    else if (box.top < topEdge) delta = box.top - topEdge;
+    if (!delta) return;
+    animateScroll(scroller.scrollTop + delta, animate ? 340 : 0);
+  }
+
+  /** 等键盘落定再让工具栏浮上来：慢半拍是可控的，键盘速度不可控 */
+  function showToolbar() {
+    const token = ++settleToken;
+    const t0 = performance.now();
+    let last = -1;
+    let stable = 0;
+    const tick = () => {
+      if (token !== settleToken) return;
+      const value = kbValue();
+      if (value === last) stable++;
+      else { stable = 0; last = value; }
+      const waited = performance.now() - t0;
+      const settled = value > 0 ? stable >= 2 : waited >= 240;
+      if (waited >= 100 && settled) { commitToolbar(); return; }
+      if (waited > 1200) { commitToolbar(); return; }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  function commitToolbar() {
+    const bar = toolbar();
+    if (!bar) return;
+    applyKb(kbValue());
+    toolbarUp = true;
+    ui.mEditing = true;
+    bar.classList.add('up');
+    setTimeout(() => { if (toolbarUp) reveal(true); }, 40);
+    clearInterval(kbPoll);
+    kbPoll = setInterval(syncKb, 150);
+  }
+
+  function hideToolbar() {
+    settleToken++;
+    clearInterval(kbPoll);
+    toolbarUp = false;
+    ui.mEditing = false;
+    toolbar()?.classList.remove('up');
+    applyKb(0);
+    /* 面板是固定定位的，不重绘会留在原地 */
+    if (ui.mPanel) {
+      ui.mPanel = null;
+      render();
+    }
+  }
+
+  function syncKb() {
+    if (!toolbarUp) return;
+    const focused = document.activeElement;
+    if (!focused?.matches?.(editorSelector)) { hideToolbar(); return; }
+    const next = kbValue();
+    if (next === kb) return;
+    /* 安卓按返回键收键盘时输入框不会失焦：键盘没了工具栏就必须跟着收 */
+    if (next === 0 && kb >= kbMin) { focused.blur?.(); hideToolbar(); return; }
+    applyKb(next);
+    reveal(true);
+  }
+
+  window.visualViewport?.addEventListener('resize', syncKb);
+  window.visualViewport?.addEventListener('scroll', syncKb);
+  window.addEventListener('resize', syncKb);
+
+  /* ---------- 渲染 ---------- */
   function finishMutation(id, range) {
     const doc = current();
     if (!doc) return;
     touch(doc.id);
-    ui.mPanel = null;
-    if (id && ui.mEditing) {
+    /* 焦点还在正文里才回填光标：否则点到折叠箭头也会被硬拉回某一行 */
+    const focused = document.activeElement;
+    const editing = toolbarUp || focused?.matches?.(editorSelector);
+    if (id && editing) {
       const node = doc.outline.find((item) => item.id === id);
       const end = node?.text?.length || 0;
       pending = { id, start: range?.start ?? end, end: range?.end ?? end };
     }
     render();
   }
+
+  /** 只重画一行的正文内容：整篇 render() 会换 DOM，手机上键盘会跟着收。
+      内容仍走 rich-text 的同一个渲染函数，不另写一份模板。 */
+  function paintRow(node) {
+    const element = byId(node.id);
+    if (!element) return false;
+    element.innerHTML = renderRichText(node);
+    const line = element.closest('.ln');
+    line?.classList.toggle('done', !!node.done);
+    if (line) line.dataset.style = String(node.style ?? 3);
+    fixGuides(root);
+    return true;
+  }
+
+  function placeCaret(id, start, end = start) {
+    const element = id === 'title' ? root.querySelector('.mi-title') : byId(id);
+    if (!element) return;
+    element.focus({ preventScroll: true });
+    setSelectionOffsets(element, start, end);
+  }
+
+  /** 改完格式把选区原样还回去：手机上重新拖一次选区太贵了 */
+  function restoreAfterFormat(id, hasSelection, start, end, caret = start) {
+    const put = () => {
+      const element = id === 'title' ? root.querySelector('.mi-title') : byId(id);
+      if (!element) return;
+      /* 用户已经点到别的行就不要再抢回来 */
+      const focused = document.activeElement;
+      if (focused?.matches?.(editorSelector) && focused !== element) return;
+      element.focus({ preventScroll: true });
+      setSelectionOffsets(element, hasSelection ? start : caret, hasSelection ? end : caret);
+    };
+    put();
+    /* 这次点击后续的 mouseup / click 还会再把选区挪走一次，只补一帧会被踩掉 */
+    pendingSel = { id, start, end, hasSelection, caret };
+    pendingUntil = performance.now() + 600;
+    requestAnimationFrame(() => requestAnimationFrame(put));
+    setTimeout(put, 0);
+    setTimeout(put, 90);
+    cachedSelection = { id, start: hasSelection ? start : caret, end: hasSelection ? end : caret };
+  }
+
+  function reassert() {
+    if (!pendingSel || performance.now() > pendingUntil) return;
+    const element = pendingSel.id === 'title' ? root.querySelector('.mi-title') : byId(pendingSel.id);
+    if (!element) { pendingSel = null; return; }
+    /* 只在这个编辑区仍持有焦点时补选区：否则会把焦点从刚点的那一行抢回来 */
+    if (document.activeElement !== element) { pendingSel = null; return; }
+    const { start, end, hasSelection, caret } = pendingSel;
+    setSelectionOffsets(element, hasSelection ? start : caret, hasSelection ? end : caret);
+  }
+
+  document.addEventListener('pointerup', reassert, true);
+  document.addEventListener('mouseup', reassert, true);
+  document.addEventListener('click', reassert, true);
 
   function travel(direction) {
     const h = history();
@@ -127,12 +323,6 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     const entry = active();
     const range = selection();
     const node = entry?.node;
-    const nextActive = ui.mEditing ? byId(ui.mLine)?.closest('.ln') : null;
-    const previousActive = outline()?.querySelector('.m-active');
-    if (previousActive !== nextActive) {
-      previousActive?.classList.remove('m-active');
-      nextActive?.classList.add('m-active');
-    }
     for (const button of root.querySelectorAll('[data-act="m-fmt"]')) {
       const on = !!node && !!inlineValue(node, range, button.dataset.f);
       button.classList.toggle('on', on);
@@ -149,6 +339,20 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
       if (act === 'm-todo') button.setAttribute('aria-pressed', String(!!node?.todo));
     }
     syncPanel(node, range);
+    syncToolbarColors(node, range);
+  }
+
+  /** 工具栏上的高亮条与字色条跟着当前选区走 */
+  function syncToolbarColors(node, range) {
+    const bar = toolbar();
+    if (!bar) return;
+    const mark = node ? inlineValue(node, range, 'mark') : '';
+    const color = node ? inlineValue(node, range, 'color') : '';
+    bar.querySelector('.hl')?.style.setProperty('--hl', mark || DEFAULT_MARK_SWATCH);
+    bar.querySelector('.co')?.style.setProperty('--c', color || DEFAULT_COLOR_SWATCH);
+    if (node) {
+      bar.querySelector('[data-act="m-style"]')?.setAttribute('aria-pressed', String((node.style ?? 3) !== 3));
+    }
   }
 
   /** 面板打开时，切行或换选区要跟着回显，不能停在上一行的值 */
@@ -169,38 +373,12 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     }
   }
 
-  function start(id, range = null) {
-    if (composing) return;
-    if (!ui.mEditing) scrollBack = body()?.scrollTop ?? 0;
-    const target = id || ui.mLine || lineId(lines()[0]);
-    ui.mEditing = true;
-    ui.mFind = null;
-    ui.mLine = target === 'title' ? null : target;
-    const node = current()?.outline.find((row) => row.id === target);
-    const end = node?.text?.length || 0;
-    pending = { id: target || 'title', start: range?.start ?? end, end: range?.end ?? end };
-    render();
-  }
-
-  function done() {
-    if (composing) return;
-    ui.mEditing = false;
-    ui.mPanel = null;
-    cachedSelection = null;
-    document.activeElement?.blur();
-    render();
-    const scroller = body();
-    if (scroller && scrollBack != null) scroller.scrollTop = scrollBack;
-    scrollBack = null;
-  }
-
   function add(mode) {
     const doc = current();
     if (!doc) return;
     record();
     const entry = active();
     const item = model.insertTopic(doc.outline, entry?.index ?? -1, mode);
-    ui.mEditing = true;
     ui.mLine = item.id;
     finishMutation(item.id);
   }
@@ -238,12 +416,32 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
   function applyStyle(property, value) {
     const entry = active();
     if (!entry) return;
+    const { node } = entry;
     const range = selection();
+    const hasSelection = !!range && range.start !== range.end;
+    const caret = range?.end ?? node.text.length;
     record();
-    if (property === 'style') model.setTopicStyle(entry.node, value);
-    else if (range && range.start !== range.end) applyInlineFormat(entry.node, range.start, range.end, property, value);
-    else model.setTopicFormat(entry.node, property, value);
-    finishMutation(entry.node.id, range);
+    if (property === 'style') {
+      model.setTopicStyle(node, value);
+    } else if (hasSelection) {
+      applyInlineFormat(node, range.start, range.end, property, value);
+    } else if (property === 'mark' || property === 'color') {
+      /* 没选区时整行着色，但要把首尾空白剃掉：不然色带拖到行尾又像整行高亮 */
+      let from = 0;
+      let till = node.text.length;
+      while (from < till && /\s/.test(node.text[from])) from++;
+      while (till > from && /\s/.test(node.text[till - 1])) till--;
+      if (from < till) applyInlineFormat(node, from, till, property, value);
+      else model.setTopicFormat(node, property, value);
+    } else {
+      model.setTopicFormat(node, property, value);
+    }
+    touch(current().id);
+    /* 格式只改这一行的富文本，别整篇重绘；换档位要重算行高，才走整篇 */
+    if (property === 'style' || !paintRow(node)) render();
+    restoreAfterFormat(node.id, hasSelection, range?.start ?? caret, caret, caret);
+    refreshActive();
+    reveal(true);
   }
 
   function changeStructure(act) {
@@ -265,6 +463,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
   }
 
   function openPanel(panel) {
+    if (!active() && panel !== 'level') return;
     cachedSelection = selection();
     ui.mPanel = ui.mPanel === panel ? null : panel;
     if (ui.mEditing && cachedSelection) pending = cachedSelection;
@@ -361,40 +560,23 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
       state.reveal = set;
       // 局部刷新大纲，查找框保留焦点与选区。
       const old = outline();
-      if (old) old.outerHTML = outlineHTML(rows, { cls: 'mi-ol', editable: false, mobile: true, reveal: set });
+      if (old) old.outerHTML = outlineHTML(rows, { cls: 'mi-ol', editable: true, mobile: true, reveal: set });
       fixGuides(root);
     }
     paintFind();
   }
-
-  function viewport() {
-    cancelAnimationFrame(viewportFrame);
-    viewportFrame = requestAnimationFrame(() => {
-      const doc = root.querySelector('.mi--doc');
-      const vv = window.visualViewport;
-      if (!doc || !vv || !body() || vv.scale !== 1) return;
-      // 只计算被软键盘顶掉的高度；提示条等占位交给 flex 布局，别用绝对高度盖掉
-      const inset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
-      doc.style.setProperty('--mi-keyboard-inset', `${inset}px`);
-      const element = document.activeElement;
-      if (!element?.matches(editorSelector) || !ui.mEditing) return;
-      const selected = window.getSelection()?.rangeCount ? window.getSelection().getRangeAt(0).getBoundingClientRect() : null;
-      const caret = selected?.height ? selected : element.getBoundingClientRect();
-      const scroller = body();
-      const bounds = scroller.getBoundingClientRect();
-      if (caret.bottom > bounds.bottom - 10) scroller.scrollTop += caret.bottom - bounds.bottom + 10;
-      if (caret.top < bounds.top + 10) scroller.scrollTop -= bounds.top - caret.top + 10;
-    });
-  }
-
-  window.visualViewport?.addEventListener('resize', viewport);
-  window.visualViewport?.addEventListener('scroll', viewport);
 
   function mount() {
     if (!body()) {
       globalThis.CSS?.highlights?.delete('mubu-find');
       globalThis.CSS?.highlights?.delete('mubu-find-current');
       return;
+    }
+    if (ui.pendingFocus && !pending) {
+      const id = ui.pendingFocus;
+      ui.pendingFocus = null;
+      const node = current()?.outline.find((row) => row.id === id);
+      pending = { id, start: node?.text?.length || 0, end: node?.text?.length || 0 };
     }
     if (pending) {
       const { id, start: from, end } = pending;
@@ -409,10 +591,18 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     refreshHistory();
     refreshActive();
     paintFind();
-    viewport();
+    /* render() 换掉了整棵 DOM，工具栏的新节点要按当前状态补回 .up */
+    const bar = toolbar();
+    if (bar) bar.classList.toggle('up', toolbarUp);
+    shell()?.style.setProperty('--mi-kb', `${kb}px`);
+    if (toolbarUp) reveal(false);
   }
 
   function reset() {
+    settleToken++;
+    clearInterval(kbPoll);
+    toolbarUp = false;
+    kb = 0;
     ui.mEditing = false;
     ui.mLine = null;
     ui.mFind = null;
@@ -423,19 +613,16 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     pasteText = null;
     composing = false;
     compositionElement = null;
+    pendingSel = null;
   }
 
-  function click(e, button) {
-    if (!body() || e.target.closest('[data-act]') !== button) return false;
-    if (!button) {
-      // 阅读态只读：点正文不抢焦点，留出选词复制的余地；进编辑走顶栏「编辑」
-      return false;
-    }
+  function handle(button) {
     const act = button.dataset.act;
+    /* 程序化聚焦或刚渲染完时 focusin 不一定会到，动作前先把焦点所在行记进 ui.mLine */
+    const focused = focusId();
+    if (focused) ui.mLine = focused === 'title' ? null : focused;
     if (composing && (act.startsWith('m-') || act === 'fold' || act === 'toggle-done')) return true;
     switch (act) {
-      case 'm-edit': start(); return true;
-      case 'm-blur': done(); return true;
       case 'm-history': travel(button.dataset.dir); return true;
       case 'm-fmt': {
         const key = button.dataset.f;
@@ -499,24 +686,69 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
         return true;
       }
       case 'm-find-open': {
-        const editBack = ui.mEditing;
         ui.mEditing = false;
         ui.mPanel = null;
-        ui.mFind = { query: '', count: 0, index: 0, matches: [], reveal: new Set(), editBack };
+        ui.mFind = { query: '', count: 0, index: 0, matches: [], reveal: new Set() };
+        hideToolbar();
         render();
         root.querySelector('#mDocFind')?.focus({ preventScroll: true });
         return true;
       }
       case 'm-find-close': {
-        const editBack = !!ui.mFind?.editBack;
         ui.mFind = null;
-        ui.mEditing = editBack;
         render();
         return true;
       }
       case 'm-find-step': updateFind(ui.mFind?.query, Number(button.dataset.d)); return true;
       default: return false;
     }
+  }
+
+  /* 工具栏与面板：按下即响应，且不抢走编辑区的焦点 */
+  const tappedAt = new WeakMap();
+  function bindTap(container, handler) {
+    container.addEventListener('mousedown', (event) => event.preventDefault(), { passive: false });
+    let held = null;
+    container.addEventListener('pointerdown', (event) => {
+      const button = event.target.closest('button, [data-act]');
+      if (!button || button.disabled) return;
+      const element = activeElement();
+      const range = element ? getSelectionOffsets(element) : null;
+      if (range && range.start !== range.end) cachedSelection = { id: ui.mLine || 'title', ...range };
+      event.preventDefault();
+      held = { button, x: event.clientX, y: event.clientY, moved: false };
+    }, { passive: false });
+    container.addEventListener('pointermove', (event) => {
+      if (!held) return;
+      if (Math.abs(event.clientX - held.x) > 8 || Math.abs(event.clientY - held.y) > 8) held.moved = true;
+    }, { passive: true });
+    container.addEventListener('pointerup', () => {
+      const hit = held;
+      held = null;
+      if (!hit || hit.moved) return;
+      tappedAt.set(hit.button, performance.now());
+      handler(hit.button);
+    });
+    container.addEventListener('pointercancel', () => { held = null; });
+  }
+
+  function wire() {
+    const bar = toolbar();
+    if (bar) bindTap(bar, handle);
+    const sheet = panelEl();
+    if (sheet) bindTap(sheet, handle);
+  }
+
+  function click(e, button) {
+    if (!body() || e.target.closest('[data-act]') !== button) return false;
+    if (!button) return false;
+    const inChrome = !!button.closest(chromeSelector);
+    if (inChrome) {
+      const stamp = tappedAt.get(button);
+      if (e.detail !== 0 && stamp && performance.now() - stamp < 700) return true;
+      return handle(button);
+    }
+    return handle(button);
   }
 
   function composition(e) {
@@ -530,7 +762,6 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
       lastComposedAt = Date.now();
       if (compositionElement === e.target) input(e);
       compositionElement = null;
-      viewport();
     }
     return true;
   }
@@ -545,8 +776,10 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     }
     if (e.inputType === 'insertParagraph' || (e.target.matches('.mi-title') && e.inputType === 'insertLineBreak')) {
       e.preventDefault();
-      if (e.target.matches('.mi-title')) start(lineId(lines()[0]));
-      else if (e.target.matches(lineSelector)) split();
+      if (e.target.matches('.mi-title')) {
+        ui.mLine = lineId(lines()[0]);
+        placeCaret(ui.mLine, 0);
+      } else if (e.target.matches(lineSelector)) split();
       return;
     }
     record(`${lineId(e.target) || 'title'}:${e.inputType || 'input'}`);
@@ -574,7 +807,9 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
       else updateRichText(node, text);
     }
     touch(doc.id);
-    viewport();
+    const range = getSelectionOffsets(element);
+    if (range) cachedSelection = { id: lineId(element) || 'title', ...range };
+    reveal(false);
     return true;
   }
 
@@ -586,7 +821,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     const key = e.key.toLowerCase();
     if (e.target.id === 'mDocFind') {
       if (key === 'enter') { e.preventDefault(); updateFind(ui.mFind?.query, e.shiftKey ? -1 : 1); }
-      if (key === 'escape') { e.preventDefault(); const editBack = !!ui.mFind?.editBack; ui.mFind = null; ui.mEditing = editBack; render(); }
+      if (key === 'escape') { e.preventDefault(); ui.mFind = null; render(); }
       return true;
     }
     if ((e.ctrlKey || e.metaKey) && key === 'z') {
@@ -601,8 +836,10 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     if (!e.target.matches?.(editorSelector)) return false;
     if (key === 'enter' && !e.shiftKey) {
       e.preventDefault();
-      if (e.target.matches('.mi-title')) start(lineId(lines()[0]));
-      else if (e.target.matches(lineSelector)) split();
+      if (e.target.matches('.mi-title')) {
+        ui.mLine = lineId(lines()[0]);
+        placeCaret(ui.mLine, 0);
+      } else if (e.target.matches(lineSelector)) split();
       return true;
     }
     if (key === 'tab' && e.target.matches(lineSelector)) {
@@ -653,24 +890,37 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
   function focus(e) {
     if (!body() || !e.target.matches?.(editorSelector)) return;
     ui.mLine = lineId(e.target) || null;
-    if (cachedSelection?.id !== ui.mLine) cachedSelection = null;
+    if (cachedSelection?.id !== (ui.mLine || 'title')) cachedSelection = null;
     refreshActive();
-    viewport();
+    showToolbar();
   }
 
   function selectionChanged() {
     const element = document.activeElement;
     if (!body() || !element?.matches(lineSelector)) return;
+    const id = lineId(element);
+    /* 程序化聚焦（撤销回填、面板回选区）不一定发 focusin，这里兜一层 */
+    if (id && id !== ui.mLine) ui.mLine = id;
     const range = getSelectionOffsets(element);
-    if (range) cachedSelection = { id: lineId(element), ...range };
+    if (range) cachedSelection = { id, ...range };
     refreshActive();
-    viewport();
   }
 
   function keepFocus(e) {
     if (!body() || !ui.mEditing) return;
-    if (e.target.closest('.mi-fmt button, .mi-ops button, .mi-doc-panel button, .mi-bar [data-act="m-history"], .mi-ol .caret, .mi-ol .bul')) e.preventDefault();
+    if (e.target.closest('.mi-toolbar button, .mi-doc-panel button, .mi-bar button, .mi-ol .caret, .mi-ol .bul')) e.preventDefault();
   }
 
-  return { mount, reset, click, composition, beforeInput, input, keydown, focus, selectionChanged, keepFocus, paste, refreshHistory };
+  /** 点正文以外就结束编辑：不等人失焦——安卓点空白经常不失焦，键盘却没了 */
+  function dismiss(e) {
+    if (!toolbarUp) return;
+    /* 顶栏、工具栏、面板都是编辑控件：碰它们不算「离开正文」 */
+    if (e.target.closest?.(`${chromeSelector}, .mi-title, .mi-ol .tx, .mi-ol .tx-desc, .mi-ol .caret, .mi-ol .bul`)) return;
+    document.activeElement?.blur?.();
+    hideToolbar();
+  }
+
+  document.addEventListener('pointerdown', dismiss, true);
+
+  return { mount, reset, click, composition, beforeInput, input, keydown, focus, selectionChanged, keepFocus, paste, refreshHistory, wire };
 }

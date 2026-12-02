@@ -1,0 +1,12 @@
+{
+  "appId": "cn.zhenyou.mubu",
+  "appName": "Mubu",
+  "webDir": "../site",
+  "server": {
+    "url": "https://mubu.324614917.xyz/",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

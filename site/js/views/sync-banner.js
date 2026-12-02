@@ -26,12 +26,10 @@ export function createSyncBanner({ root, store, session, sync, go, render, toast
     const saving = status === 'saving';
     const label = conflict ? '同步冲突' : offline ? '未同步' : saving ? '保存中…' : '已保存';
     const desktop = root.querySelector('[data-saved]');
-    const mobile = root.querySelector('[data-sync]');
     if (desktop) {
       desktop.textContent = label;
       desktop.classList.toggle('busy', saving);
     }
-    if (mobile) mobile.textContent = saving ? '同步中' : conflict || offline ? label : '';
 
     el.hidden = !session.user || !(conflict || offline);
     document.body.classList.toggle('has-sync-feedback', !el.hidden);

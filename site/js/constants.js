@@ -15,6 +15,9 @@ export const MARK_COLORS = [
 ];
 
 export const DEFAULT_MARK = MARK_COLORS[0];
+/** 工具栏上高亮/字色两条小色条没选颜色时的默认展示色 */
+export const DEFAULT_MARK_SWATCH = '#FFD84D';
+export const DEFAULT_COLOR_SWATCH = TEXT_COLORS[2];
 
 /** 写接口要求的自定义头；必须与 server/src/app.js 的 WRITE_HEADER 一致 */
 export const WRITE_HEADER = 'mubu';

@@ -122,7 +122,7 @@
 
 .has-sync-feedback{display:flex;flex-direction:column;height:100vh;height:100dvh;}
 .has-sync-feedback>.app-root{flex:1;min-height:0;height:auto;}
-.has-sync-feedback>.app-root>.mi{height:calc(100% - var(--mi-keyboard-inset,0px));}
+.has-sync-feedback>.app-root>.mi{height:100%;}
 .sync-feedback{
   flex:0 0 auto;padding:8px 16px;border-bottom:1px solid #D4D9E7;background:#F5F7FD;
   color:#272B38;font-size:13px;line-height:1.45;
