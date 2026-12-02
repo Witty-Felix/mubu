@@ -114,17 +114,59 @@ check('H3：20px / 常规（对齐官方实测）', await ev(`(() => {
   return out;
 })()`), { size: '20px', weight: '400' });
 
-/* 2b. 层级竖线：每层一根、画满整行——同一子树的线末端天然对齐（官方实测） */
+/* 2b. 层级竖线：有对齐圆点时画满整行；正对文字时末端留白等于上端留白 */
 check('竖线是 1px', await ev(`(() => {
   const lines = [...document.querySelectorAll('.mi-ol .gd i')];
   return { w: lines.length ? getComputedStyle(lines[0]).width : '0', total: lines.length > 0 };
 })()`), { w: '1px', total: true });
-check('所有竖线画满整行（末端对齐）', await ev(`(() => {
+check('一级主题行距归零（不继承桌面 8px 顶间距）', await ev(`(() => {
+  const rows = [...document.querySelectorAll('.mi-ol .ln')];
+  return rows.every((ln, i) => +ln.dataset.lv !== 0 || i === 0 || Math.abs(ln.getBoundingClientRect().top - rows[i - 1].getBoundingClientRect().bottom) <= 0.5);
+})()`), true);
+check('有对齐圆点时竖线画满整行', await ev(`(() => {
+  const rows = [...document.querySelectorAll('.mi-ol .ln')];
   const bad = [];
-  document.querySelectorAll('.mi-ol .ln').forEach(ln => {
+  rows.forEach((ln, i) => {
+    const next = rows[i + 1];
+    if (!next) return;
+    const dot = next.querySelector('.dot')?.getBoundingClientRect();
+    if (!dot) return;
     const rowH = ln.getBoundingClientRect().height;
     ln.querySelectorAll('.gd i').forEach(el => {
-      if (Math.abs(el.getBoundingClientRect().height - rowH) > 1) bad.push(ln.dataset.nid || ln.dataset.id);
+      const box = el.getBoundingClientRect();
+      if (Math.abs(box.left + box.width / 2 - (dot.left + dot.width / 2)) < 1.5 && Math.abs(box.height - rowH) > 1) bad.push(i);
+    });
+  });
+  return bad.length === 0;
+})()`), true);
+check('正对文字时末端留白等于上端留白', await ev(`(() => {
+  const rows = [...document.querySelectorAll('.mi-ol .ln')];
+  const bad = [];
+  rows.forEach((ln, i) => {
+    const next = rows[i + 1];
+    if (!next) return;
+    const tx = next.querySelector('.tx');
+    if (!tx || !tx.textContent) return;
+    const range = document.createRange();
+    range.selectNodeContents(tx);
+    const textBox = range.getBoundingClientRect();
+    const nextRow = next.getBoundingClientRect();
+    const cs = getComputedStyle(tx);
+    const inkTop = nextRow.top + (parseFloat(getComputedStyle(next).paddingTop) || 0) + (parseFloat(cs.lineHeight) - parseFloat(cs.fontSize) * 0.917) / 2;
+    const dot = next.querySelector('.dot')?.getBoundingClientRect();
+    [...ln.querySelectorAll('.gd i')].forEach((el, g) => {
+      const box = el.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      if (dot && Math.abs(dot.left + dot.width / 2 - x) < 1.5) return;
+      if (x < textBox.left || x > textBox.right) return;
+      let parent = null;
+      for (let j = i - 1; j >= 0; j--) if (+rows[j].dataset.lv === g) { parent = rows[j]; break; }
+      if (!parent) return;
+      const pd = parent.querySelector('.dot')?.getBoundingClientRect();
+      if (!pd) return;
+      const topGap = parent.getBoundingClientRect().bottom - (pd.top + pd.height / 2) - pd.height / 2;
+      const bottomGap = inkTop - box.bottom;
+      if (Math.abs(topGap - bottomGap) > 1) bad.push({ i, g, topGap, bottomGap });
     });
   });
   return bad.length === 0;
@@ -381,6 +423,39 @@ await sleep(250);
 const pasted = await rows();
 check('按主题粘贴新增三条', pasted.length, beforePaste + 3);
 check('保留缩进层级', pasted.filter(r => r.lv === 1).length >= 1, true);
+
+/* 14b. 深跳级末行：d1 的「冲突合并策略」(lv2) 后面直接回到 lv0。
+   第二条竖线正对下一行文字，末端留白必须和上端一致；第一条正对圆点，保持满行。 */
+await b.goto('/doc/d1');
+await sleep(500);
+check('深跳级文字下方留白对齐', await ev(`(() => {
+  const rows = [...document.querySelectorAll('.mi-ol .ln')];
+  for (let i = 0; i < rows.length - 1; i++) {
+    const ln = rows[i], next = rows[i + 1];
+    if (+ln.dataset.lv !== 2 || +next.dataset.lv !== 0) continue;
+    const guides = [...ln.querySelectorAll('.gd i')];
+    if (guides.length < 2) continue;
+    const tx = next.querySelector('.tx');
+    const range = document.createRange(); range.selectNodeContents(tx);
+    const textBox = range.getBoundingClientRect();
+    const cs = getComputedStyle(tx);
+    const inkTop = next.getBoundingClientRect().top + (parseFloat(getComputedStyle(next).paddingTop) || 0) + (parseFloat(cs.lineHeight) - parseFloat(cs.fontSize) * 0.917) / 2;
+    let parent = null;
+    for (let j = i - 1; j >= 0; j--) if (+rows[j].dataset.lv === 1) { parent = rows[j]; break; }
+    const pd = parent.querySelector('.dot').getBoundingClientRect();
+    const topGap = parent.getBoundingClientRect().bottom - (pd.top + pd.height / 2) - pd.height / 2;
+    const g1 = guides[1].getBoundingClientRect();
+    const g0 = guides[0].getBoundingClientRect();
+    return {
+      textGap: Math.abs((inkTop - g1.bottom) - topGap) <= 1,
+      dotFull: Math.abs(g0.height - ln.getBoundingClientRect().height) <= 1,
+      textUnderGuide: g1.left + g1.width / 2 >= textBox.left && g1.left + g1.width / 2 <= textBox.right,
+    };
+  }
+  return { missing: true };
+})()`), { textGap: true, dotFull: true, textUnderGuide: true });
+await b.goto('/doc/d7');
+await sleep(500);
 
 /* 15. 冲突提示条：有本机草稿时可见，可导出/恢复 */
 await ev(`(() => {

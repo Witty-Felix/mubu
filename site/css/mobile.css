@@ -139,6 +139,8 @@
 .mi-ol{--ind:28px;--lh:30px;margin-top:0;padding-bottom:8px;}
 /* 只补桌面没给的三处：上下留白、去 min-height、缩进仍走 outline.css 的 --d × --ind */
 .mi-ol .ln{min-height:0;padding-top:3px;padding-bottom:3px;}
+/* 桌面 outline.css 给 lv0 行留了 8px 顶间距；手机端按官方去掉，组间不额外留空 */
+.mi-ol .ln[data-lv="0"]{margin-top:0;}
 .mi-ol .tx{
   font-size:16px;line-height:var(--lh);color:#25262C;
   padding:0 20px 0 0;min-height:var(--lh);border-radius:0;

@@ -84,6 +84,50 @@ export function outlineHTML(ol, opt = {}) {
 export function fixGuides(root = document) {
   root.querySelectorAll('.ol').forEach(olEl => {
     const rows = Array.from(olEl.children);
+
+    /* 手机端：竖线末端正对下一行文字、且没有对齐圆点时，把线收短到
+       「文字墨顶 - 上端留白」，让下端可见空隙与上端一致。
+       有圆点对齐或下一行没有文字时保持画满整行，末端仍与其它线对齐。 */
+    if (olEl.classList.contains('mi-ol')) {
+      rows.forEach((r, i) => {
+        const guides = [...r.querySelectorAll('.gd i')];
+        if (!guides.length) return;
+        guides.forEach((guide) => { guide.style.height = '100%'; });
+        const next = rows[i + 1];
+        if (!next) return;
+        const nextText = next.querySelector('.tx');
+        if (!nextText || !nextText.textContent) return;
+        const range = document.createRange();
+        range.selectNodeContents(nextText);
+        const textBox = range.getBoundingClientRect();
+        if (!textBox.width) return;
+        const nextRow = next.getBoundingClientRect();
+        const nextStyle = getComputedStyle(nextText);
+        const fs = parseFloat(nextStyle.fontSize);
+        const lh = parseFloat(nextStyle.lineHeight);
+        const pad = parseFloat(getComputedStyle(next).paddingTop) || 0;
+        const inkTop = nextRow.top + pad + (lh - fs * 0.917) / 2;
+        const nextDot = next.querySelector('.dot')?.getBoundingClientRect();
+        guides.forEach((guide, g) => {
+          const box = guide.getBoundingClientRect();
+          const x = box.left + box.width / 2;
+          if (nextDot && Math.abs(nextDot.left + nextDot.width / 2 - x) < 1.5) return;
+          if (x < textBox.left || x > textBox.right) return;
+          let parent = null;
+          for (let j = i - 1; j >= 0; j--) {
+            if (+rows[j].dataset.lv === g) { parent = rows[j]; break; }
+          }
+          if (!parent) return;
+          const dot = parent.querySelector('.dot')?.getBoundingClientRect();
+          if (!dot) return;
+          const parentRow = parent.getBoundingClientRect();
+          const topGap = parentRow.bottom - (dot.top + dot.height / 2) - dot.height / 2;
+          const height = inkTop - topGap - box.top;
+          if (height > 0 && height < box.height) guide.style.height = `${height}px`;
+        });
+      });
+    }
+
     rows.forEach((r, i) => {
       if (!r.classList.contains('has-kids') || r.classList.contains('folded')) {
         r.style.removeProperty('--self-h');
