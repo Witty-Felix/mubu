@@ -118,8 +118,17 @@ function measureGuides(olEl) {
         guides.forEach((guide) => { guide.style.height = '100%'; });
         const next = rows[i + 1];
         if (!next) return;
-        // 下一行有注释时，竖线要穿过注释，不收短
-        if (next.querySelector('.tx-desc')) return;
+        const nextHasDesc = !!next.querySelector('.tx-desc');
+        // 下一行有注释时：若竖线还要继续往下穿（next 有子孙），保持 100% 让竖线穿过注释；
+        // 若竖线末端就在 next 身上（next 是该父级的最后一个子孙），仍按 next 的 .tx 墨顶收短，
+        // 否则父级竖线会越过主题文字、拖进注释里。
+        if (nextHasDesc) {
+          const nextLv = +next.dataset.lv;
+          const after = rows[i + 2];
+          const nextHasKids = !!after && +after.dataset.lv > nextLv;
+          if (nextHasKids) return; // 整行都不收短
+          // 否则落到下面的常规收短逻辑（按 .tx 墨顶）
+        }
         const nextText = next.querySelector('.tx');
         if (!nextText || !nextText.textContent) return;
         const range = document.createRange();

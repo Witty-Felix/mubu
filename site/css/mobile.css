@@ -176,7 +176,8 @@
   background:#E5E6EB;
 }
 .mi-ol .tx-desc:focus::before{background:#C4C5CD;}
-.mi-ol .tx-desc:empty::after{
+/* 占位符只在聚焦时显示：清空但没失焦时不抢视觉 */
+.mi-ol .tx-desc:empty:focus::after{
   content:"添加注释";color:#C4C5CD;pointer-events:none;
 }
 /* 竖线只由 .gd i 画：桌面那段 ::after 会按块尾算长度，越过最后一个圆点 */
