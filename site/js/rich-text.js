@@ -99,6 +99,54 @@ export function inlineFormatValue(node, start, end, key) {
   return values.size === 0 ? inherited : undefined;
 }
 
+/** 整行生效的值：行内有区间格式时看区间，否则看行级 fmt。返回 undefined 表示混杂 */
+export function lineFormatValue(node, key) {
+  const length = String(node.text ?? '').length;
+  if (length && Array.isArray(node.rich) && node.rich.length) {
+    const value = inlineFormatValue(node, 0, length, key);
+    if (value !== undefined) return value;
+  }
+  return nodeFormat(node)[key];
+}
+
+/** 读取有效格式：有选区看区间，否则看整行。调用方不需要知道 rich / fmt 的优先级。 */
+export function effectiveFormatValue(node, key, range = null) {
+  if (!KEYS.includes(key)) return undefined;
+  if (range && range.start !== range.end) return inlineFormatValue(node, range.start, range.end, key);
+  return lineFormatValue(node, key);
+}
+
+/** 应用格式：选区、整行 toggle、颜色/标记的空白处理与 rich/fmt 清理都藏在本 module。 */
+export function applyFormat(node, key, value, range = null) {
+  if (!KEYS.includes(key)) return false;
+  if (range && range.start !== range.end) return applyInlineFormat(node, range.start, range.end, key, value);
+
+  if (TOGGLE_KEYS.includes(key)) {
+    const next = value === undefined ? !lineFormatValue(node, key) : formatValue(key, value);
+    const length = String(node.text ?? '').length;
+    if (length && Array.isArray(node.rich) && node.rich.length) {
+      applyInlineFormat(node, 0, length, key, next);
+      if (node.fmt && Object.hasOwn(node.fmt, key)) {
+        delete node.fmt[key];
+        if (!Object.keys(node.fmt).length) delete node.fmt;
+      }
+    } else {
+      node.fmt = { ...node.fmt, [key]: next };
+    }
+    return true;
+  }
+
+  const text = String(node.text ?? '');
+  let from = 0;
+  let till = text.length;
+  while (from < till && /\s/.test(text[from])) from++;
+  while (till > from && /\s/.test(text[till - 1])) till--;
+  if (from < till) return applyInlineFormat(node, from, till, key, value);
+  if (value) node[key] = value;
+  else delete node[key];
+  return true;
+}
+
 export function applyInlineFormat(node, start, end, key, value) {
   const length = String(node.text ?? '').length;
   start = bound(start, length);

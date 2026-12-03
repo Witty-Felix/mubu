@@ -20,3 +20,6 @@
 | 草稿副本 | 冲突恢复时把本机改动另存为「××（本机草稿）」新文档，云端原文档不动。 |
 | 同步元数据 / sync metadata | `pending / baseRev / conflict / generation / owner` 的持久化事实与不变式，由 `sync-metadata` 集中持有。 |
 | 同步状态 / sync status | 由同步生命周期与 `pending / conflict` 派生的展示状态；两壳共享同一投影。 |
+| 首屏数据 / seed | 首次进入时载入的示例 workspace；用户编辑后以本地与云端数据为准。 |
+| 编辑会话 / editing session | 一次手机文档编辑中的撤销历史、组合输入与粘贴选择状态。 |
+| 输入协奏器 / input concerto | 手机编辑时键盘、工具栏与 IME 的可见状态：idle、settling、active、composing。 |

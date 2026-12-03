@@ -546,9 +546,7 @@ document.addEventListener('click', (e) => {
       closeLineMenu();
       return;
     case 'l-fmt': {
-      const n = cur().outline[ui.lineMenu.i];
-      n.fmt = n.fmt || {};
-      n.fmt[actEl.dataset.f] = !n.fmt[actEl.dataset.f];
+      model.applyTopicFormat(cur().outline[ui.lineMenu.i], actEl.dataset.f);
       closeLineMenu();
       return;
     }

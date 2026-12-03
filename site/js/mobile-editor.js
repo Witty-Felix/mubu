@@ -6,14 +6,14 @@
      - 从 DOM 读出当前焦点与选区
      - 把动作丢给 dispatch()
      - 执行返回的 effects（focus/render/paint-row/touch/update-ui/title）
-   键盘高度、工具栏浮起、IME 时序仍在本层——它们是 DOM 现象，纯内核不关心。 */
+   键盘高度采样与 DOM effects 在本层；settling / IME 时序由 input-concerto 持有。 */
 
 import * as model from './model.js';
 import { readText } from './util.js';
 import { outlineHTML } from './views/outline.js';
 import { DEFAULT_COLOR_SWATCH, DEFAULT_MARK_SWATCH } from './constants.js';
 import {
-  TOGGLE_KEYS, getSelectionOffsets, setSelectionOffsets, inlineFormatValue,
+  TOGGLE_KEYS, getSelectionOffsets, setSelectionOffsets,
   renderRichText,
 } from './rich-text.js';
 import { createSessionState, dispatch, makeFocus, historyFlags } from './mobile-session-core.js';
@@ -47,11 +47,17 @@ function matchingTopics(outline, title, query) {
 
 export function createMobileEditor({ root, ui, current, render, touch, toast }) {
   const session = createSessionState();
-  const concerto = createInputConcerto();
+  const concerto = createInputConcerto({
+    sampleKeyboard: measureKb,
+    isFocused: () => {
+      if (ui.mPanel) return true;
+      const element = document.activeElement;
+      return !!element?.matches?.(editorSelector) && !!body()?.contains(element);
+    },
+  });
 
   let pending = null;            // 跨 render 的待回填选区
   let cachedSelection = null;    // 失焦期间暂存的选区（供 selection() 兜底）
-  let kbPoll = 0;
   let kb = 0;
   let scrollFrame = 0;
   let lastTap = { act: '', at: 0 };
@@ -115,8 +121,6 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     document.documentElement.style.setProperty('--mi-kb-js', `${kb}px`);
   }
 
-  const kbValue = () => (measureKb() < concerto.keyboardFloor() ? 0 : measureKb());
-
   function animateScroll(to, duration = 340) {
     cancelAnimationFrame(scrollFrame);
     const scroller = body();
@@ -156,74 +160,43 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     animateScroll(scroller.scrollTop + delta, animate ? 340 : 0);
   }
 
-  /* 工具栏浮起/收起挂到协奏器的状态转换上 */
+  /* 协奏器拥有时序；这里只把状态与 keyboard sample 画成 DOM effects。 */
   concerto.on('enter-active', () => {
     const bar = toolbar();
     if (!bar) return;
-    applyKb(kbValue());
     ui.mEditing = true;
     bar.classList.add('up');
-    setTimeout(() => { if (concerto.state() === CONCERTO.ACTIVE) reveal(true); }, 40);
-    clearInterval(kbPoll);
-    kbPoll = setInterval(syncKb, 150);
+    applyKb(concerto.sampleKeyboard());
   });
 
   concerto.on('leave-active', () => {
-    clearInterval(kbPoll);
     ui.mEditing = false;
     toolbar()?.classList.remove('up');
     applyKb(0);
-    if (ui.mPanel) {
-      ui.mPanel = null;
-      render();
-    }
+    if (ui.mPanel) openPanel(ui.mPanel);
+  });
+  concerto.on('enter-idle', () => {
+    if (ui.mPanel) openPanel(ui.mPanel);
+  });
+  concerto.on('keyboard', (value) => {
+    applyKb(value);
+    reveal(true);
+  });
+  concerto.on('reveal', () => reveal(true));
+  concerto.on('keyboard-zero', () => {
+    document.activeElement?.blur?.();
+    applyKb(0);
   });
 
   function showToolbar() {
     concerto.handle({ type: 'focus' });
-    const t0 = performance.now();
-    let last = -1;
-    let stable = 0;
-    const tick = () => {
-      if (concerto.state() !== CONCERTO.SETTLING) return;
-      const focused = document.activeElement;
-      if (!focused?.matches?.(editorSelector) && !ui.mPanel) {
-        concerto.handle({ type: 'blur' });
-        return;
-      }
-      const value = kbValue();
-      if (value === last) stable++;
-      else { stable = 0; last = value; }
-      const waited = performance.now() - t0;
-      if (concerto.settlingDecision({ value, stable, waited }) === 'activate') {
-        concerto.handle({ type: 'kb-stable' });
-        return;
-      }
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
   }
 
   function hideToolbar() {
     concerto.handle({ type: 'blur' });
   }
 
-  function syncKb() {
-    if (concerto.state() !== CONCERTO.ACTIVE) return;
-    const focused = document.activeElement;
-    if (!focused?.matches?.(editorSelector)) { hideToolbar(); return; }
-    const next = kbValue();
-    /* 安卓按返回键收键盘时输入框不会失焦：键盘没了工具栏就必须跟着收 */
-    if (next === 0 && kb >= concerto.keyboardFloor()) {
-      focused.blur?.();
-      concerto.handle({ type: 'kb-zero' });
-      return;
-    }
-    const changed = next !== kb;
-    if (changed) applyKb(next);
-    reveal(changed || kb > 0);
-  }
-
+  const syncKb = () => concerto.sampleKeyboard();
   window.visualViewport?.addEventListener('resize', syncKb);
   window.visualViewport?.addEventListener('scroll', syncKb);
   window.addEventListener('resize', syncKb);
@@ -271,6 +244,9 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
         }
         case 'update-ui':
           Object.assign(ui, eff.patch);
+          break;
+        case 'paste-panel':
+          openPanel('paste');
           break;
         case 'title':
           document.title = `${eff.name} · 幕布`;
@@ -327,8 +303,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
   }
 
   function inlineValueAt(node, range, key) {
-    if (!range || range.start === range.end) return node.fmt?.[key] ?? node[key];
-    return inlineFormatValue(node, range.start, range.end, key);
+    return model.topicFormatValue(node, key, range);
   }
 
   function syncToolbarColors(node, range) {
@@ -363,7 +338,11 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
   function openPanel(panel) {
     if (!activeEntry() && panel !== 'level') return;
     cachedSelection = selection();
-    ui.mPanel = ui.mPanel === panel ? null : panel;
+    const next = ui.mPanel === panel ? null : panel;
+    if (ui.mPanel === 'paste' && next !== 'paste') {
+      dispatch(session, current(), snapshotFocus(), { type: 'paste-cancel' });
+    }
+    ui.mPanel = next;
     if (ui.mEditing && cachedSelection) pending = cachedSelection;
     render();
   }
@@ -496,7 +475,6 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
   }
 
   function reset() {
-    clearInterval(kbPoll);
     kb = 0;
     resetMobileUi();           // 一行替代 5 行枚举
     pending = null;
@@ -552,7 +530,6 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
       case 'm-node-tools': openPanel('node'); return true;
       case 'm-levels': openPanel('level'); return true;
       case 'm-panel-close': {
-        if (ui.mPanel === 'paste') session.pasteText = null;
         openPanel(ui.mPanel);
         return true;
       }
@@ -560,14 +537,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
         run(dispatch(session, doc, focus, { type: 'add', mode: button.dataset.mode }));
         return true;
       case 'm-paste-choice': {
-        const text = session.pasteText;
-        session.pasteText = null;
-        if (text) {
-          const asTopics = button.dataset.mode === 'topics';
-          run(dispatch(session, doc, focus, asTopics
-            ? { type: 'paste-as-topics', text }
-            : { type: 'paste-text', text }));
-        }
+        run(dispatch(session, doc, focus, { type: 'paste-choice', mode: button.dataset.mode === 'topics' ? 'topics' : 'text' }));
         return true;
       }
       case 'm-move':
@@ -583,6 +553,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
       }
       case 'm-find-open': {
         ui.mEditing = false;
+        if (ui.mPanel === 'paste') dispatch(session, current(), snapshotFocus(), { type: 'paste-cancel' });
         ui.mPanel = null;
         ui.mFind = { query: '', count: 0, index: 0, matches: [], reveal: new Set() };
         hideToolbar();
@@ -678,8 +649,6 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
       }
       return;
     }
-    dispatch(session, current(), snapshotFocus(), { type: 'record', group: `${lineId(e.target) || 'title'}:${e.inputType || 'input'}` });
-    refreshHistory();
   }
 
   function input(e) {
@@ -695,12 +664,12 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     if (!doc) return true;
     const text = readText(element);
     if (element.matches('.mi-title')) {
-      run(dispatch(session, doc, snapshotFocus(), { type: 'input-title', text }));
+      run(dispatch(session, doc, snapshotFocus(), { type: 'input-title', text, group: `title:${e.inputType || 'input'}` }));
     } else {
       const id = lineId(element);
       const range = getSelectionOffsets(element);
       const focus = makeFocus({ id, start: range?.start, end: range?.end });
-      run(dispatch(session, doc, focus, { type: 'input-line', text }));
+      run(dispatch(session, doc, focus, { type: 'input-line', text, group: `${id}:${e.inputType || 'input'}` }));
       if (range) cachedSelection = { id, ...range };
     }
     reveal(false);
@@ -761,12 +730,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
       document.execCommand('insertText', false, e.target.matches('.mi-title') ? text.replace(/[\r\n]+/g, ' ') : text);
       return;
     }
-    if (model.parsePastedTopics(text).length > 1) {
-      session.pasteText = text.replace(/\r\n?/g, '\n');
-      openPanel('paste');
-    } else {
-      run(dispatch(session, current(), snapshotFocus(), { type: 'paste-text', text }));
-    }
+    run(dispatch(session, current(), snapshotFocus(), { type: 'paste', text }));
   }
 
   function focus(e) {

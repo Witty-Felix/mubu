@@ -1,6 +1,6 @@
 /* 大纲的纯操作：不碰 DOM，不碰存储，便于单独测 */
 
-import { TOGGLE_KEYS } from './rich-text.js';
+import { applyFormat, effectiveFormatValue } from './rich-text.js';
 
 let seq = 0;
 export const nid = (p = 'n') => p + (++seq).toString(36) + Date.now().toString(36).slice(-4);
@@ -84,8 +84,12 @@ export function insertPastedTopics(ol, i, rows) {
   return topics.at(-1);
 }
 
+export function normalizePasteText(text) {
+  return String(text ?? '').replace(/\r\n?/g, '\n');
+}
+
 export function parsePastedTopics(text) {
-  const lines = text.replace(/\r\n?/g, '\n').split('\n').filter(line => line.trim());
+  const lines = normalizePasteText(text).split('\n').filter(line => line.trim());
   if (lines.length < 2) return [];
   const widths = lines.map(line => line.match(/^[ \t]*/)[0].replace(/\t/g, '    ').length);
   const base = Math.min(...widths);
@@ -128,13 +132,12 @@ export function setTopicStyle(node, value) {
   if (Number.isInteger(value) && value >= 0 && value <= 3) node.style = value;
 }
 
-export function setTopicFormat(node, key, value) {
-  if (key === 'color' || key === 'mark') {
-    if (value) node[key] = value;
-    else delete node[key];
-  } else if (TOGGLE_KEYS.includes(key)) {
-    node.fmt = { ...node.fmt, [key]: !!value };
-  }
+export function topicFormatValue(node, key, range = null) {
+  return effectiveFormatValue(node, key, range);
+}
+
+export function applyTopicFormat(node, key, value, range = null) {
+  return applyFormat(node, key, value, range);
 }
 
 /** 只允许降一级到「上一个同级 + 1」，升一级到 0 */

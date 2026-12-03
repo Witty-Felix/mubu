@@ -100,3 +100,105 @@ test('keyboardFloor 由协奏器提供唯一阈值', () => {
   const c = createInputConcerto({ kbMin: 160 });
   assert.equal(c.keyboardFloor(), 160);
 });
+
+function harness(initialKb = 320) {
+  let kb = initialKb;
+  let focused = true;
+  let now = 0;
+  let frameId = 0;
+  let intervalId = 0;
+  let timeoutId = 0;
+  const frames = new Map();
+  const intervals = new Map();
+  const timeouts = new Map();
+  const c = createInputConcerto({
+    sampleKeyboard: () => kb,
+    isFocused: () => focused,
+    now: () => now,
+    requestFrame: (cb) => { frames.set(++frameId, cb); return frameId; },
+    cancelFrame: (id) => frames.delete(id),
+    setInterval: (cb) => { intervals.set(++intervalId, cb); return intervalId; },
+    clearInterval: (id) => intervals.delete(id),
+    setTimeout: (cb) => { timeouts.set(++timeoutId, cb); return timeoutId; },
+    clearTimeout: (id) => timeouts.delete(id),
+  });
+  return {
+    c, frames, intervals, timeouts,
+    setKb: (value) => { kb = value; },
+    setFocused: (value) => { focused = value; },
+    advance: (ms) => { now += ms; },
+    flushFrame() {
+      const entry = frames.entries().next().value;
+      if (!entry) return false;
+      frames.delete(entry[0]);
+      entry[1]();
+      return true;
+    },
+    runInterval() {
+      const cb = intervals.values().next().value;
+      if (cb) cb();
+    },
+    runTimeout() {
+      const entry = timeouts.entries().next().value;
+      if (!entry) return false;
+      timeouts.delete(entry[0]);
+      entry[1]();
+      return true;
+    },
+  };
+}
+
+test('协奏器自己完成 settling 采样、稳定判定与激活', () => {
+  const h = harness();
+  const events = [];
+  h.c.on('enter-active', () => events.push('active'));
+  h.c.on('reveal', () => events.push('reveal'));
+  h.c.handle({ type: 'focus' });
+  assert.equal(h.frames.size, 1);
+  h.advance(50); h.flushFrame();
+  h.advance(50); h.flushFrame();
+  assert.equal(h.c.state(), CONCERTO.SETTLING);
+  h.advance(50); h.flushFrame();
+  assert.equal(h.c.state(), CONCERTO.ACTIVE);
+  assert.equal(h.intervals.size, 1);
+  assert.equal(h.runTimeout(), true);
+  assert.deepEqual(events, ['active', 'reveal']);
+});
+
+test('blur 取消 settling、active 轮询与 reveal timeout', () => {
+  const h = harness();
+  h.c.handle({ type: 'focus' });
+  assert.equal(h.frames.size, 1);
+  h.c.handle({ type: 'blur' });
+  assert.equal(h.frames.size, 0);
+  h.c.handle({ type: 'focus' });
+  h.c.handle({ type: 'kb-stable' });
+  assert.equal(h.intervals.size, 1);
+  assert.equal(h.timeouts.size, 1);
+  h.c.handle({ type: 'blur' });
+  assert.equal(h.intervals.size, 0);
+  assert.equal(h.timeouts.size, 0);
+});
+
+test('composition 打断 settling 后能重新开始采样', () => {
+  const h = harness();
+  h.c.handle({ type: 'focus' });
+  h.c.handle({ type: 'composition-start' });
+  assert.equal(h.frames.size, 0);
+  h.c.handle({ type: 'composition-end' });
+  assert.equal(h.c.state(), CONCERTO.SETTLING);
+  assert.equal(h.frames.size, 1);
+});
+
+test('active 轮询检测键盘归零并发出 adapter effect', () => {
+  const h = harness();
+  let zero = 0;
+  h.c.on('keyboard-zero', () => zero++);
+  h.c.handle({ type: 'focus' });
+  h.c.handle({ type: 'kb-stable' });
+  h.setKb(0);
+  h.runInterval();
+  assert.equal(zero, 1);
+  assert.equal(h.c.state(), CONCERTO.IDLE);
+  assert.equal(h.intervals.size, 0);
+});

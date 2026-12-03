@@ -13,7 +13,7 @@
 
 import * as model from './model.js';
 import {
-  TOGGLE_KEYS, inlineFormatValue, applyInlineFormat, splitRichText, updateRichText,
+  splitRichText, updateRichText,
 } from './rich-text.js';
 
 const HISTORY_LIMIT = 30;
@@ -90,6 +90,29 @@ function caretOf(focus, fallback) {
   return s ? s.end : fallback;
 }
 
+function pasteTextAt(state, doc, focus, rawText) {
+  const entry = activeEntry(doc, focus);
+  if (!entry) return fx();
+  const { node } = entry;
+  const range = focus.selection || { start: node.text.length, end: node.text.length };
+  const text = model.normalizePasteText(rawText);
+  record(state, doc, focus);
+  const next = node.text.slice(0, range.start) + text + node.text.slice(range.end);
+  updateRichText(node, next, { start: range.start, end: range.end });
+  const at = range.start + text.length;
+  return fx(touch(), focusFx(node.id, at), render());
+}
+
+function pasteTopicsAt(state, doc, focus, rawText) {
+  const entry = activeEntry(doc, focus);
+  if (!entry) return fx();
+  const topics = model.parsePastedTopics(model.normalizePasteText(rawText));
+  if (topics.length <= 1) return fx();
+  record(state, doc, focus);
+  const last = model.insertPastedTopics(doc.outline, entry.index, topics);
+  return fx(touch(), updateUi({ mLine: last.id }), focusFx(last.id, 0), render());
+}
+
 /**
  * 派发动作。
  * @param {object} state  createSessionState() 出来的对象（可变）
@@ -108,7 +131,6 @@ export function dispatch(state, doc, focus, action) {
 
   if (action.type === 'composition-start') {
     state.compositionLineId = focus.id;
-    if (doc) record(state, doc, focus);
     return fx();
   }
 
@@ -121,12 +143,8 @@ export function dispatch(state, doc, focus, action) {
   if (!doc) return fx();
 
   switch (action.type) {
-    case 'record': {
-      record(state, doc, focus, action.group || null);
-      return fx();
-    }
-
     case 'input-title': {
+      record(state, doc, focus, action.group || null);
       const name = String(action.text || '').replace(/\s*\n\s*/g, ' ') || '无标题';
       doc.name = name;
       return fx(touch(), { kind: 'title', name });
@@ -135,6 +153,7 @@ export function dispatch(state, doc, focus, action) {
     case 'input-line': {
       const entry = activeEntry(doc, focus);
       if (!entry) return fx();
+      record(state, doc, focus, action.group || null);
       updateRichText(entry.node, String(action.text ?? ''));
       return fx(touch());
     }
@@ -232,22 +251,7 @@ export function dispatch(state, doc, focus, action) {
       const range = focus.selection;
       const hasSelection = !!range && range.start !== range.end;
       const caret = range?.end ?? (node.text?.length ?? 0);
-      const key = action.key;
-      let value = action.value;
-      if (value === undefined && TOGGLE_KEYS.includes(key)) {
-        value = !inlineFormatValue(node, range?.start ?? caret, range?.end ?? caret, key);
-      }
-      if (hasSelection) {
-        applyInlineFormat(node, range.start, range.end, key, value);
-      } else if (key === 'mark' || key === 'color') {
-        let from = 0, till = node.text.length;
-        while (from < till && /\s/.test(node.text[from])) from++;
-        while (till > from && /\s/.test(node.text[till - 1])) till--;
-        if (from < till) applyInlineFormat(node, from, till, key, value);
-        else model.setTopicFormat(node, key, value);
-      } else {
-        model.setTopicFormat(node, key, value);
-      }
+      model.applyTopicFormat(node, action.key, action.value, range);
       return fx(touch(), paintRow(node.id), focusFx(node.id, hasSelection ? range.start : caret, hasSelection ? range.end : caret));
     }
 
@@ -295,28 +299,33 @@ export function dispatch(state, doc, focus, action) {
       );
     }
 
-    case 'paste-text': {
-      const entry = activeEntry(doc, focus);
-      if (!entry) return fx();
-      const { node } = entry;
-      const range = focus.selection || { start: node.text.length, end: node.text.length };
-      const text = String(action.text ?? '');
-      record(state, doc, focus);
-      const next = node.text.slice(0, range.start) + text + node.text.slice(range.end);
-      updateRichText(node, next, { start: range.start, end: range.end });
-      const at = range.start + text.length;
-      return fx(touch(), focusFx(node.id, at), render());
+    case 'paste': {
+      const text = model.normalizePasteText(action.text);
+      if (model.parsePastedTopics(text).length > 1) {
+        state.pasteText = text;
+        return fx({ kind: 'paste-panel' });
+      }
+      return pasteTextAt(state, doc, focus, text);
     }
 
-    case 'paste-as-topics': {
-      const entry = activeEntry(doc, focus);
-      if (!entry) return fx();
-      const topics = model.parsePastedTopics(action.text || '');
-      if (topics.length <= 1) return fx();
-      record(state, doc, focus);
-      const last = model.insertPastedTopics(doc.outline, entry.index, topics);
-      return fx(touch(), updateUi({ mLine: last.id }), focusFx(last.id, 0), render());
+    case 'paste-choice': {
+      const text = state.pasteText;
+      state.pasteText = null;
+      if (!text) return fx();
+      return action.mode === 'topics'
+        ? pasteTopicsAt(state, doc, focus, text)
+        : pasteTextAt(state, doc, focus, text);
     }
+
+    case 'paste-cancel':
+      state.pasteText = null;
+      return fx();
+
+    case 'paste-text':
+      return pasteTextAt(state, doc, focus, action.text);
+
+    case 'paste-as-topics':
+      return pasteTopicsAt(state, doc, focus, action.text);
 
     default:
       return fx();

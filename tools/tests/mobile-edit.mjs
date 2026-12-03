@@ -1,9 +1,11 @@
 /* 手机编辑主流程回归：点字即改、拆分、撤销、选区排版、输入法、待办、查找、粘贴、重排、折叠、冲突提示
    用法：node tools/tests/mobile-edit.mjs [http://127.0.0.1:5173] */
 import { launch, sleep, checker } from '../cdp.mjs';
+import { installWorkspaceFixture } from './workspace-fixture.mjs';
 
 const base = process.argv[2] || 'http://127.0.0.1:5173';
 const b = await launch({ base, width: 390, height: 844, mobile: true });
+await installWorkspaceFixture(b, base);
 const { check, finish } = checker();
 
 const ev = b.ev;
@@ -473,6 +475,32 @@ await sleep(250);
 const pasted = await rows();
 check('按主题粘贴新增三条', pasted.length, beforePaste + 3);
 check('保留缩进层级', pasted.filter(r => r.lv === 1).length >= 1, true);
+
+await ev(`(() => {
+  const tx = document.querySelectorAll('.mi-ol .tx')[0];
+  tx.focus();
+  const dt = new DataTransfer();
+  dt.setData('text/plain', '甲\\n  乙');
+  tx.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  return true;
+})()`);
+await sleep(150);
+await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
+await sleep(100);
+check('Escape 关闭粘贴面板', await ev(`!!document.querySelector('[data-act="m-paste-choice"]')`), false);
+
+await ev(`(() => {
+  const tx = document.querySelectorAll('.mi-ol .tx')[0];
+  tx.focus();
+  const dt = new DataTransfer();
+  dt.setData('text/plain', '甲\\n  乙');
+  tx.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  return true;
+})()`);
+await sleep(150);
+await ev(`document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))`);
+await sleep(100);
+check('点空白关闭粘贴面板', await ev(`!!document.querySelector('[data-act="m-paste-choice"]')`), false);
 
 /* 14b. 深跳级末行：d1 的「冲突合并策略」(lv2) 后面直接回到 lv0。
    第二条竖线正对下一行文字，末端留白必须和上端一致；第一条正对圆点，保持满行。 */

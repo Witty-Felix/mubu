@@ -1,9 +1,11 @@
 /* 路由回归：干净路径、前进后退、旧 hash 链接迁移、手机专属页
    用法：node tools/tests/route.mjs [http://127.0.0.1:5173] */
 import { launch, checker } from '../cdp.mjs';
+import { installWorkspaceFixture } from './workspace-fixture.mjs';
 
 const base = process.argv[2] || 'http://127.0.0.1:5173';
 const b = await launch({ base });
+await installWorkspaceFixture(b, base);
 const { check, finish } = checker();
 
 /* 直达：路径本身就是入口 */

@@ -11,12 +11,13 @@
     "test:session": "node --test tools/tests/mobile-session.mjs",
     "test:machine": "node --test tools/tests/sync-machine.mjs",
     "test:concerto": "node --test tools/tests/input-concerto.mjs",
-    "test:unit": "node --test tools/tests/model.mjs tools/tests/sync-conflict.mjs tools/tests/sync-metadata.mjs tools/tests/mobile-session.mjs tools/tests/sync-machine.mjs tools/tests/sync-status.mjs tools/tests/input-concerto.mjs",
+    "test:unit": "node --test tools/tests/model.mjs tools/tests/sync-conflict.mjs tools/tests/sync-metadata.mjs tools/tests/mobile-session.mjs tools/tests/sync-machine.mjs tools/tests/sync-status.mjs tools/tests/input-concerto.mjs tools/tests/seed-pipeline.mjs",
     "test:smoke": "node tools/tests/smoke.mjs",
     "test:mobile": "node tools/tests/mobile-edit.mjs",
     "test:sync": "node --test tools/tests/sync-conflict.mjs",
     "test:pixel": "node prototype/diff-mobile-edit.mjs",
     "test:accept": "node prototype/accept.mjs",
+    "test:release": "npm run check && npm run test:unit && node tools/test-release-browser.mjs",
     "proto:serve": "node prototype/serve-mobile-edit.mjs",
     "deploy": "bash site/deploy.sh"
   }

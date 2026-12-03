@@ -1,7 +1,7 @@
 import { kids, get, state, ui, relTime, fmtTime, storageBytes } from '../store.js';
 import { session } from '../session.js';
 import { esc } from '../util.js';
-import { canIndent, canMoveBlock, mapTree, mkOutline } from '../model.js';
+import { canIndent, canMoveBlock, mapTree, mkOutline, topicFormatValue } from '../model.js';
 import { MARK_COLORS, TEXT_COLORS } from '../constants.js';
 import { fileTile, folderMobile, levels, trash } from '../icons.js';
 import {
@@ -215,7 +215,7 @@ function docScreen(route) {
   }
 
   const formatButton = (key, cls, label, icon) => {
-    const pressed = !!active?.fmt?.[key];
+    const pressed = !!active && !!topicFormatValue(active, key);
     return `<button class="${cls}${pressed ? ' on' : ''}" data-act="m-fmt" data-f="${key}" aria-label="${label}" aria-pressed="${pressed}"${disabled(!active)}>${icon}</button>`;
   };
   const panelButton = (act, type, cls, label, icon) => `<button class="${cls}" data-act="${act}" aria-label="${label}" aria-expanded="${panel === type}"${disabled(!active && type !== 'add')}>${icon}</button>`;

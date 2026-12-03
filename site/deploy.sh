@@ -2,6 +2,8 @@
 # 把 site/ 同步到线上静态目录（生产机地址不进仓库，放在未跟踪的 .deploy.env 里）
 # 用法：cp .deploy.env.example .deploy.env 并填好，然后 bash site/deploy.sh
 set -euo pipefail
+export LC_ALL=C.UTF-8
+export LANG=C.UTF-8
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 [ -f "$ROOT/.deploy.env" ] && set -a && . "$ROOT/.deploy.env" && set +a
@@ -17,7 +19,7 @@ if [ ! -f "$KEY" ]; then
   exit 1
 fi
 
-tar -C "$SRC" -cf - . | ssh -i "$KEY" -o BatchMode=yes "$HOST" "tar -xf - -C $DEST"
+tar --exclude='./js/seed-data.local.js' -C "$SRC" -cf - . | ssh -i "$KEY" -o BatchMode=yes "$HOST" "tar -xf - -C $DEST"
 echo "已上传到 $HOST:$DEST"
 
 ssh -i "$KEY" -o BatchMode=yes "$HOST" "docker exec mubu-web nginx -t -q && docker exec mubu-web nginx -s reload" 2>/dev/null || true

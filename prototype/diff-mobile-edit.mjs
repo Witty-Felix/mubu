@@ -2,6 +2,7 @@
    两边种子数据不同，所以先「归一化」：取第一行，强制 style / level，再量。
    用法：node prototype/diff-mobile-edit.mjs [prod] [proto] */
 import { launch, sleep } from '../tools/cdp.mjs';
+import { installWorkspaceFixture } from '../tools/tests/workspace-fixture.mjs';
 
 const prodBase = process.argv[2] || 'http://127.0.0.1:5173';
 const protoBase = process.argv[3] || 'http://127.0.0.1:5180';
@@ -93,6 +94,7 @@ function measureToolbar(side) {
 
 const prod = await launch({ base: prodBase, width: 390, height: 844, mobile: true });
 const proto = await launch({ base: protoBase, width: 390, height: 844, mobile: true });
+await installWorkspaceFixture(prod, prodBase);
 await prod.goto('/doc/d7', 1200);
 await proto.goto('/?v=new&kb=0', 1200);
 await sleep(400);

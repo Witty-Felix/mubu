@@ -1,0 +1,67 @@
+/** 公开示例 workspace；私人文档请用 tools/seed-from-mubu.mjs 生成 seed-data.local.js。 */
+export const SEED_DOC = {
+  v: 1,
+  ws: '我的知识库',
+  roots: ['d1', 'f1', 'f2', 'f3'],
+  recent: ['d7', 'd1', 'd3', 'd4'],
+  nodes: {
+    f1: { id: 'f1', type: 'folder', name: '工作', parent: null, createdAt: 1795500000000, updatedAt: 1795500000000 },
+    f2: { id: 'f2', type: 'folder', name: '学习', parent: null, createdAt: 1795500000000, updatedAt: 1795500000000 },
+    f3: { id: 'f3', type: 'folder', name: '生活', parent: null, createdAt: 1795500000000, updatedAt: 1795500000000 },
+    d1: {
+      id: 'd1', type: 'doc', name: '2026 产品规划', parent: null, desc: '',
+      createdAt: 1795500000000, updatedAt: 1795500000000,
+      outline: [
+        { id: 't11', text: '产品设计', level: 0, done: false, collapsed: false },
+        { id: 't12', text: '设计系统重构', level: 1, done: false, collapsed: false },
+        { id: 't13', text: '统一组件库 v3', level: 2, done: false, collapsed: false },
+        { id: 't14', text: '设计令牌：色彩 / 间距 / 圆角', level: 2, done: false, collapsed: false },
+        { id: 't15', text: '交互原型：大纲与导图同屏', level: 1, done: false, collapsed: false },
+        { id: 't16', text: '技术架构', level: 0, done: false, collapsed: false },
+        { id: 't17', text: '前端性能', level: 1, done: false, collapsed: false },
+        { id: 't18', text: '首屏 < 1s', level: 2, done: false, collapsed: false },
+        { id: 't19', text: '包体拆分与预加载', level: 2, done: false, collapsed: false },
+        { id: 't20', text: '数据同步', level: 1, done: false, collapsed: false },
+        { id: 't21', text: '冲突合并策略', level: 2, done: false, collapsed: false },
+      ],
+    },
+    d7: {
+      id: 'd7', type: 'doc', name: '周会纪要 12.01', parent: 'f1', desc: '',
+      createdAt: 1796035200000, updatedAt: 1796035200000,
+      outline: [
+        { id: 't71', text: '本周进展', level: 0, done: false, collapsed: false },
+        { id: 't72', text: '设计系统组件库推进到 v3', level: 1, done: false, collapsed: false },
+        { id: 't73', text: '导图同屏方案定稿', level: 1, done: false, collapsed: false },
+        { id: 't74', text: '风险', level: 0, done: false, collapsed: false },
+        { id: 't75', text: '前端人力缺口 1 人', level: 1, done: false, collapsed: false },
+        { id: 't76', text: '下周', level: 0, done: false, collapsed: false },
+        { id: 't77', text: '灰度 10% 用户', level: 1, done: false, collapsed: false },
+      ],
+    },
+    d3: {
+      id: 'd3', type: 'doc', name: '读书笔记 · 思考，快与慢', parent: 'f2', desc: '',
+      createdAt: 1795600000000, updatedAt: 1795600000000,
+      outline: [
+        { id: 't31', text: '两个系统', level: 0, done: false, collapsed: false },
+        { id: 't32', text: '系统一：快、自动、省力', level: 1, done: false, collapsed: false },
+        { id: 't33', text: '系统二：慢、费力、需要专注', level: 1, done: false, collapsed: false },
+        { id: 't34', text: '常见偏误', level: 0, done: false, collapsed: false },
+        { id: 't35', text: '锚定效应', level: 1, done: false, collapsed: false },
+        { id: 't36', text: '可得性启发', level: 1, done: false, collapsed: false },
+        { id: 't37', text: '损失厌恶', level: 1, done: false, collapsed: false },
+      ],
+    },
+    d4: {
+      id: 'd4', type: 'doc', name: '英语角活动清单', parent: 'f3', desc: '',
+      createdAt: 1795700000000, updatedAt: 1795700000000,
+      outline: [
+        { id: 't41', text: '主题池', level: 0, done: false, collapsed: false },
+        { id: 't42', text: 'Describe your ideal weekend', level: 1, done: false, collapsed: false },
+        { id: 't43', text: 'A skill you want to learn', level: 1, done: false, collapsed: false },
+        { id: 't44', text: '主持排班', level: 0, done: false, collapsed: false },
+        { id: 't45', text: '第 1 周 · 主持人', level: 1, done: false, collapsed: false },
+        { id: 't46', text: '第 2 周 · 待定', level: 1, done: false, collapsed: false },
+      ],
+    },
+  },
+};

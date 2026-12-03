@@ -1,8 +1,10 @@
 /* 按 prototype/check-mobile-edit.mjs 的判据，在线上手机端逐条验收 */
 import { launch, sleep, checker } from '../tools/cdp.mjs';
+import { installWorkspaceFixture } from '../tools/tests/workspace-fixture.mjs';
 const base = process.argv[2] || 'http://127.0.0.1:5173';
 const W = 390, H = 844, KB = 320;
 const b = await launch({ base, width: W, height: H, mobile: true });
+await installWorkspaceFixture(b, base);
 const { check, finish } = checker();
 const ev = b.ev;
 const rect = (sel) => ev(`(() => { const el=document.querySelector(${JSON.stringify(sel)}); if(!el) return null; const r=el.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), h: Math.round(r.height) }; })()`);

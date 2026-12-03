@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {
   createSessionState, dispatch, makeFocus, historyFlags,
 } from '../../site/js/mobile-session-core.js';
-import { mkOutline } from '../../site/js/model.js';
+import { mkOutline, topicFormatValue, applyTopicFormat } from '../../site/js/model.js';
 
 function fixtureDoc() {
   return {
@@ -109,22 +109,29 @@ test('remove：删除有子主题的行，子主题上提', () => {
   assert.equal(doc.outline[0].level, 0);
 });
 
-test('undo / redo：撤销回到上一个快照', () => {
+test('undo / redo：input-line 自动建立撤销点', () => {
   const doc = fixtureDoc();
   const s = createSessionState();
   const id = doc.outline[0].id;
-  dispatch(s, doc, makeFocus({ id, start: 1, end: 1 }), { type: 'input-line', text: '甲改' });
-  // 没有 record 动作时 undo 栈是空的——这是 record 的职责
-  assert.equal(historyFlags(s, doc.id).undo, false);
+  dispatch(s, doc, makeFocus({ id, start: 1, end: 1 }), { type: 'input-line', text: '甲改', group: 'a' });
+  assert.equal(historyFlags(s, doc.id).undo, true);
 
-  // 显式 record 之后再改一次，undo 就能回去
-  dispatch(s, doc, makeFocus({ id }), { type: 'record' });
-  dispatch(s, doc, makeFocus({ id, start: 2, end: 2 }), { type: 'input-line', text: '甲改再改' });
+  dispatch(s, doc, makeFocus({ id, start: 2, end: 2 }), { type: 'input-line', text: '甲改再改', group: 'b' });
   assert.equal(doc.outline[0].text, '甲改再改');
   dispatch(s, doc, makeFocus({ id }), { type: 'undo' });
   assert.equal(doc.outline[0].text, '甲改');
   dispatch(s, doc, makeFocus({ id }), { type: 'redo' });
   assert.equal(doc.outline[0].text, '甲改再改');
+});
+
+test('连续输入按 group 合并为一个撤销点', () => {
+  const doc = fixtureDoc();
+  const s = createSessionState();
+  const id = doc.outline[0].id;
+  dispatch(s, doc, makeFocus({ id, start: 1, end: 1 }), { type: 'input-line', text: '甲改', group: 'typing' });
+  dispatch(s, doc, makeFocus({ id, start: 2, end: 2 }), { type: 'input-line', text: '甲改再改', group: 'typing' });
+  dispatch(s, doc, makeFocus({ id }), { type: 'undo' });
+  assert.equal(doc.outline[0].text, '甲');
 });
 
 test('paste-text：在光标处插入，返回新光标位置', () => {
@@ -148,6 +155,27 @@ test('paste-as-topics：解析缩进文本为多主题', () => {
   assert.ok(update?.patch?.mLine);
 });
 
+test('paste 多行进入 panel，choice 后按文本插入', () => {
+  const doc = fixtureDoc();
+  const s = createSessionState();
+  const id = doc.outline[0].id;
+  const begin = dispatch(s, doc, makeFocus({ id, start: 1, end: 1 }), { type: 'paste', text: 'X\r\nY' });
+  assert.ok(begin.effects.some((e) => e.kind === 'paste-panel'));
+  dispatch(s, doc, makeFocus({ id, start: 1, end: 1 }), { type: 'paste-choice', mode: 'text' });
+  assert.equal(doc.outline[0].text, '甲X\nY');
+});
+
+test('paste-cancel 清理待选文本且不改文档', () => {
+  const doc = fixtureDoc();
+  const s = createSessionState();
+  const id = doc.outline[0].id;
+  dispatch(s, doc, makeFocus({ id }), { type: 'paste', text: 'X\nY' });
+  dispatch(s, doc, makeFocus({ id }), { type: 'paste-cancel' });
+  dispatch(s, doc, makeFocus({ id }), { type: 'paste-choice', mode: 'topics' });
+  assert.equal(doc.outline.length, 3);
+  assert.equal(doc.outline[0].text, '甲');
+});
+
 test('apply-line-fmt：toggle bold 没选区时整行加粗', () => {
   const doc = fixtureDoc();
   const s = createSessionState();
@@ -156,6 +184,43 @@ test('apply-line-fmt：toggle bold 没选区时整行加粗', () => {
   assert.equal(doc.outline[0].fmt?.bold, true);
   dispatch(s, doc, makeFocus({ id, start: 1, end: 1 }), { type: 'apply-line-fmt', key: 'bold' });
   assert.equal(doc.outline[0].fmt?.bold, false);
+});
+
+test('apply-line-fmt：带区间加粗的行，再点 B 要真的取消', () => {
+  const doc = fixtureDoc();
+  const s = createSessionState();
+  const node = doc.outline[0];
+  const len = node.text.length;
+  node.rich = [{ start: 0, end: len, fmt: { bold: true } }];
+  dispatch(s, doc, makeFocus({ id: node.id, start: 1, end: 1 }), { type: 'apply-line-fmt', key: 'bold' });
+  assert.equal(node.rich, undefined, '区间加粗应被清掉，否则按钮点了没反应');
+  assert.ok(node.fmt?.bold !== true, '行级 fmt 不能再残留加粗');
+});
+
+test('topicFormatValue：光标态也遵守 rich / fmt 优先级', () => {
+  const doc = fixtureDoc();
+  const node = doc.outline[0];
+  node.fmt = { bold: false };
+  node.rich = [{ start: 0, end: 1, fmt: { bold: true } }];
+  assert.equal(topicFormatValue(node, 'bold'), true);
+  assert.equal(topicFormatValue(node, 'bold', { start: 0, end: 1 }), true);
+  assert.equal(topicFormatValue(node, 'bold', { start: 1, end: 2 }), false);
+});
+
+test('桌面与手机整行 toggle 共用同一格式不变式', () => {
+  const desktop = fixtureDoc();
+  const mobile = fixtureDoc();
+  for (const doc of [desktop, mobile]) {
+    const node = doc.outline[0];
+    node.fmt = { bold: true };
+    node.rich = [{ start: 0, end: node.text.length, fmt: { bold: true } }];
+  }
+  applyTopicFormat(desktop.outline[0], 'bold');
+  dispatch(createSessionState(), mobile, makeFocus({ id: mobile.outline[0].id, start: 0, end: 0 }), { type: 'apply-line-fmt', key: 'bold' });
+  assert.deepEqual(
+    { rich: desktop.outline[0].rich, fmt: desktop.outline[0].fmt },
+    { rich: mobile.outline[0].rich, fmt: mobile.outline[0].fmt },
+  );
 });
 
 test('composition-end 同行才 flush input', () => {
@@ -173,15 +238,14 @@ test('composition-end 同行才 flush input', () => {
   assert.equal(r2.flushInput, false);
 });
 
-test('reset：清空 session', () => {
+test('reset：清空 history 与待选 paste', () => {
   const doc = fixtureDoc();
   const s = createSessionState();
   const id = doc.outline[0].id;
-  dispatch(s, doc, makeFocus({ id }), { type: 'composition-start' });
-  dispatch(s, doc, makeFocus({ id }), { type: 'record' });
-  assert.equal(s.compositionLineId, id);
+  dispatch(s, doc, makeFocus({ id }), { type: 'input-line', text: '甲改', group: 'a' });
+  dispatch(s, doc, makeFocus({ id }), { type: 'paste', text: 'X\nY' });
   dispatch(s, null, makeFocus(), { type: 'reset' });
-  assert.equal(s.compositionLineId, null);
-  assert.equal(s.pasteText, null);
-  assert.equal(s.histories.size, 0);
+  assert.deepEqual(historyFlags(s, doc.id), { undo: false, redo: false });
+  dispatch(s, doc, makeFocus({ id }), { type: 'paste-choice', mode: 'topics' });
+  assert.equal(doc.outline.length, 3);
 });
