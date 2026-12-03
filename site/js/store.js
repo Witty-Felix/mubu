@@ -61,6 +61,7 @@ function createMobileUi() {
     mPanel: null,
     mFind: null,
     mHistory: { undo: false, redo: false },
+    mDescEdit: null,   // 当前正在编辑注释的行 index（手机端专用，桌面用 descEdit）
   };
 }
 

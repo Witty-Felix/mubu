@@ -159,6 +159,26 @@
 /* 完成态压过任何档位：整体变浅 + 一条删除线 */
 .mi-ol .ln.done .tx{color:#B4B5BD;text-decoration:line-through;text-decoration-color:#C9CAD3;}
 .mi-ol .ln-body{padding-right:0;}
+/* 注释（desc）：小一号灰字 + 左侧短竖线。
+   竖线位置 = 该主题自己那一级的竖线位置（和 .gd 里 g=d 那根对齐）。
+   .ln-body 的左边缘 = var(--d)*var(--ind) + 20px(bul)，
+   .gd 里 d 级线位置 = var(--d)*var(--ind) + 10px，
+   所以 ::before 的 left = 10px - 20px = -10px。
+   间距紧凑：不撑开 --lh，margin 负值把上下空隙收掉。 */
+.mi-ol .tx-desc{
+  position:relative;
+  font-size:12px;line-height:1.5;color:#8F9099;
+  padding:1px 0 3px 12px;margin-top:-2px;margin-bottom:2px;
+  outline:none;white-space:pre-wrap;word-break:break-word;
+}
+.mi-ol .tx-desc::before{
+  content:"";position:absolute;left:-10px;top:4px;bottom:4px;width:1px;
+  background:#E5E6EB;
+}
+.mi-ol .tx-desc:focus::before{background:#C4C5CD;}
+.mi-ol .tx-desc:empty::after{
+  content:"添加注释";color:#C4C5CD;pointer-events:none;
+}
 /* 竖线只由 .gd i 画：桌面那段 ::after 会按块尾算长度，越过最后一个圆点 */
 .mi-ol .gd i{background:#EFEFF4;}
 .mi-ol .ln.has-kids:not(.folded)::after{display:none;}

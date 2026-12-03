@@ -43,7 +43,7 @@ export function outlineHTML(ol, opt = {}) {
         : `<i style="left:calc(${g} * var(--ind) + 7px)"></i>`;
     }
 
-    const showDesc = n.desc || ui.descEdit === i;
+    const showDesc = n.desc || ui.descEdit === i || (opt.mobile && ui.mDescEdit === i);
     const expanded = !n.collapsed || !!opt.reveal?.has(n.id);
     const fold = !withKids ? '' : opt.mobile
       ? `<button type="button" class="caret" data-act="fold" data-i="${i}" aria-expanded="${expanded}" aria-label="${expanded ? '折叠子主题' : '展开子主题'}"><i></i></button>`
@@ -118,6 +118,8 @@ function measureGuides(olEl) {
         guides.forEach((guide) => { guide.style.height = '100%'; });
         const next = rows[i + 1];
         if (!next) return;
+        // 下一行有注释时，竖线要穿过注释，不收短
+        if (next.querySelector('.tx-desc')) return;
         const nextText = next.querySelector('.tx');
         if (!nextText || !nextText.textContent) return;
         const range = document.createRange();

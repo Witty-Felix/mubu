@@ -239,6 +239,7 @@ function docScreen(route) {
             ${panelButton('m-style', 'style', '', '文字样式', 'H')}
             ${panelButton('m-add-topic', 'add', '', '新建同级主题', mPlus)}
             <button data-act="m-todo" aria-label="待办" aria-pressed="${!!active?.todo}"${disabled(!active)}>${checkCircle}</button>
+            <button data-act="m-desc" aria-label="注释" aria-pressed="${!!active?.desc}"${disabled(!active)}>${noteIcon}</button>
             ${panelButton('m-node-tools', 'node', '', '主题更多操作', mMoreS)}
           </div>
           <div class="mi-pinned">
