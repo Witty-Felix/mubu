@@ -14,14 +14,12 @@ export function focusRange(ol, focusId) {
 export function docHTML(doc, opts = {}) {
   const f = ui.focusId ? focusRange(doc.outline, ui.focusId) : null;
   const title = f ? f.node.text : doc.name;
-  const desc = f ? (f.node.desc || '') : (doc.desc || '');
   const s = stats(doc.outline, f ? f.range : null);
   const wide = !!opts.wide;
 
   return `<div class="doc${wide ? ' wide' : ''}" id="docScroll">
     <div class="doc-inner">
       <h1 class="doc-title" contenteditable="true" spellcheck="false" data-title="${f ? 'theme' : 'doc'}">${esc(title)}</h1>
-      ${f || desc ? `<div class="doc-desc" contenteditable="true" spellcheck="false" data-docdesc="1">${esc(desc)}</div>` : ''}
       ${outlineHTML(doc.outline, { baseLv: f ? f.baseLv : 0, range: f ? f.range : null, cls: opts.olClass })}
       <div class="doc-add" data-act="add-line">${plus}<span>新主题</span></div>
       <div class="doc-foot">

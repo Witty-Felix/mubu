@@ -92,7 +92,6 @@ export function lineMenuHTML() {
       <div class="lm-sep"></div>
       <div class="lm-item" data-act="l-sub" data-s="color"><span class="ic2">A</span>字体颜色<span class="ar">›</span></div>
       <div class="lm-item" data-act="l-sub" data-s="mark"><span class="ic2">▮</span>荧光笔<span class="ar">›</span></div>
-      <div class="lm-item" data-act="l-desc"><span class="ic2">≡</span>编辑描述</div>
       <div class="lm-sep"></div>
       <div class="lm-item" data-act="l-todo"><span class="ic2">☑</span>${n.todo ? '取消待办' : '添加待办'}</div>
       <div class="lm-item" data-act="l-sub" data-s="icon"><span class="ic2">☺</span>添加图标<span class="ar">›</span></div>

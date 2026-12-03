@@ -138,7 +138,6 @@ function render() {
     ui.mScroll = 0;
     ui.lineMenu = null;
     ui.selLine = null;
-    ui.descEdit = null;
     mobileEditor.reset();
     if (docId) ui.focusId = null;
   }
@@ -563,16 +562,6 @@ document.addEventListener('click', (e) => {
       closeLineMenu();
       return;
     }
-    case 'l-desc': {
-      const i = ui.lineMenu.i;
-      ui.descEdit = i;
-      ui.lineMenu = null;
-      ui.selLine = null;
-      render();
-      const box = root.querySelector(`[data-idx="${i}"] .tx-desc`);
-      if (box) { box.focus(); const r = document.createRange(); r.selectNodeContents(box); r.collapse(false); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); }
-      return;
-    }
     case 'l-copy': {
       const n = cur().outline[ui.lineMenu.i];
       if (navigator.clipboard) navigator.clipboard.writeText(n.text || '').catch(() => {});
@@ -783,25 +772,6 @@ document.addEventListener('input', (e) => {
       if (nm) nm.textContent = doc.name;
     }
     touch(doc.id);
-    return;
-  }
-
-  if (t.dataset.docdesc) {
-    const doc = cur();
-    if (!doc) return;
-    if (ui.focusId) {
-      const f = focusRange(doc.outline, ui.focusId);
-      if (f) f.node.desc = readText(t);
-    } else {
-      doc.desc = readText(t);
-    }
-    touch(doc.id);
-    return;
-  }
-
-  if (t.dataset.desc !== undefined && t.dataset.desc !== '') {
-    const n = cur().outline[+t.dataset.desc];
-    if (n) { n.desc = readText(t); touch(ui.openId); }
     return;
   }
 

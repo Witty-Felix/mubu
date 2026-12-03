@@ -43,7 +43,6 @@ export function outlineHTML(ol, opt = {}) {
         : `<i style="left:calc(${g} * var(--ind) + 7px)"></i>`;
     }
 
-    const showDesc = n.desc || ui.descEdit === i || (opt.mobile && ui.mDescEdit === i);
     const expanded = !n.collapsed || !!opt.reveal?.has(n.id);
     const fold = !withKids ? '' : opt.mobile
       ? `<button type="button" class="caret" data-act="fold" data-i="${i}" aria-expanded="${expanded}" aria-label="${expanded ? '折叠子主题' : '展开子主题'}"><i></i></button>`
@@ -70,7 +69,6 @@ export function outlineHTML(ol, opt = {}) {
       + (n.icon ? `<span class="ln-icon">${esc(n.icon)}</span>` : '')
       + `<span class="tx" contenteditable="${editable}" spellcheck="false">${renderRichText(n)}</span>`
       + `</div>`
-      + (showDesc ? `<div class="tx-desc" contenteditable="${editable}" spellcheck="false" data-desc="${i}">${esc(n.desc || '')}</div>` : '')
       + `</div></div>`;
   }).join('');
 
@@ -118,17 +116,6 @@ function measureGuides(olEl) {
         guides.forEach((guide) => { guide.style.height = '100%'; });
         const next = rows[i + 1];
         if (!next) return;
-        const nextHasDesc = !!next.querySelector('.tx-desc');
-        // 下一行有注释时：若竖线还要继续往下穿（next 有子孙），保持 100% 让竖线穿过注释；
-        // 若竖线末端就在 next 身上（next 是该父级的最后一个子孙），仍按 next 的 .tx 墨顶收短，
-        // 否则父级竖线会越过主题文字、拖进注释里。
-        if (nextHasDesc) {
-          const nextLv = +next.dataset.lv;
-          const after = rows[i + 2];
-          const nextHasKids = !!after && +after.dataset.lv > nextLv;
-          if (nextHasKids) return; // 整行都不收短
-          // 否则落到下面的常规收短逻辑（按 .tx 墨顶）
-        }
         const nextText = next.querySelector('.tx');
         if (!nextText || !nextText.textContent) return;
         const range = document.createRange();

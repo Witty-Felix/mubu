@@ -172,11 +172,6 @@
   color:#141518;outline:none;padding:2px 0;
 }
 .doc-title:empty::before{content:"无标题";color:var(--ink-5);}
-.doc-desc{
-  margin-top:11px;font-size:12.5px;color:#A9AAB2;line-height:1.6;
-  outline:none;padding:1px 0;min-height:20px;
-}
-.doc-desc:empty::before{content:"添加描述…";color:#D4D5DC;}
 .doc-foot{
   margin-top:46px;padding-top:6px;
   font-size:11px;color:#B7B8C0;text-align:center;line-height:2.05;

@@ -16,7 +16,7 @@ export const state = {
 /** 只存在内存里的界面状态。
     字段按归属分三族（owner 拥有写权限）：
       - shared.*  : 跨壳共享（focusId / search / pendingFocus / toast / dialog）
-      - desktop.* : 桌面壳私有（drawer / sideOpen / lineMenu / nodeMenu / newMenu / sortMenu / levelMenu / selLine / descEdit / docScroll / mapZoom / view / openId / folderId）
+      - desktop.* : 桌面壳私有（drawer / sideOpen / lineMenu / nodeMenu / newMenu / sortMenu / levelMenu / selLine / docScroll / mapZoom / view / openId / folderId）
       - mobile.*  : 手机壳私有（mSheet / mNode / mPrompt / mLine / mScroll / mEditing / mPanel / mFind / mHistory）
     为了兼容现有 ui.xxx 访问，所有字段直接铺在 ui 对象上；
     但每族的「重置」由各自的工厂函数负责，owner 模块只调用 reset 即可。 */
@@ -44,7 +44,6 @@ function createDesktopUi() {
     newMenu: false,
     sortMenu: false,
     selLine: null,
-    descEdit: null,
     docScroll: 0,
     mapZoom: 1,
   };
@@ -61,7 +60,6 @@ function createMobileUi() {
     mPanel: null,
     mFind: null,
     mHistory: { undo: false, redo: false },
-    mDescEdit: null,   // 当前正在编辑注释的行 index（手机端专用，桌面用 descEdit）
   };
 }
 

@@ -132,13 +132,6 @@ export function dispatch(state, doc, focus, action) {
       return fx(touch(), { kind: 'title', name });
     }
 
-    case 'input-desc': {
-      const entry = activeEntry(doc, focus);
-      if (!entry) return fx();
-      entry.node.desc = String(action.text ?? '');
-      return fx(touch());
-    }
-
     case 'input-line': {
       const entry = activeEntry(doc, focus);
       if (!entry) return fx();

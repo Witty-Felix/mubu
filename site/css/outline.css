@@ -84,10 +84,6 @@
 }
 .tx:empty::before{content:"";display:inline-block;}
 .ln-icon{flex:0 0 auto;font-size:13px;line-height:var(--lh);}
-.tx-desc{
-  font-size:11.5px;color:var(--ink-4);line-height:1.55;
-  padding:0 4px 2px 2px;margin-top:-3px;outline:none;
-}
 
 /* 标题档位只改字号字重，行高统一走 --lh，竖线才对得上圆点 */
 .ln[data-style="0"]{--lh:40px;}

@@ -21,7 +21,7 @@ import { resetMobileUi } from './store.js';
 import { createInputConcerto, CONCERTO } from './input-concerto.js';
 
 const lineSelector = '.mi-ol .tx';
-const editorSelector = '.mi-title, .mi-ol .tx, .mi-ol .tx-desc';
+const editorSelector = '.mi-title, .mi-ol .tx';
 /* 顶栏 / 工具栏 / 面板里的控件：点它们不算「离开正文」 */
 const chromeSelector = '.mi-bar, .mi-toolbar, .mi-doc-panel';
 const toolbarHeight = 46;
@@ -41,7 +41,6 @@ function matchingTopics(outline, title, query) {
   scan(title, '__title', 'title');
   for (const node of outline) {
     scan(node.text, node.id, 'text');
-    scan(node.desc, node.id, 'desc');
   }
   return hits;
 }
@@ -386,8 +385,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
     const target = (hit) => {
       if (!hit) return null;
       if (hit.id === '__title') return root.querySelector('.mi-title');
-      const line = map.get(hit.id);
-      return hit.field === 'desc' ? line?.closest('.ln')?.querySelector('.tx-desc') : line;
+      return map.get(hit.id) || null;
     };
     for (const line of map.values()) line.closest('.ln').classList.remove('m-find-current');
     const highlights = globalThis.CSS?.highlights;
@@ -544,24 +542,6 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
       case 'm-todo':
         run(dispatch(session, doc, focus, { type: 'toggle-todo' }));
         return true;
-      case 'm-desc': {
-        // 注释按钮：开/关当前行的注释编辑框。有内容时点了 = 重新聚焦，不清空
-        const entry = activeEntry();
-        if (!entry) return true;
-        ui.mDescEdit = (ui.mDescEdit === entry.index) ? null : entry.index;
-        render();
-        if (ui.mDescEdit === entry.index) {
-          const box = root.querySelector(`[data-idx="${entry.index}"] .tx-desc`);
-          if (box) {
-            box.focus({ preventScroll: true });
-            const r = document.createRange();
-            r.selectNodeContents(box); r.collapse(false);
-            const s = window.getSelection();
-            s.removeAllRanges(); s.addRange(r);
-          }
-        }
-        return true;
-      }
       case 'm-del':
         run(dispatch(session, doc, focus, { type: 'remove' }));
         return true;
@@ -718,15 +698,10 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
       run(dispatch(session, doc, snapshotFocus(), { type: 'input-title', text }));
     } else {
       const id = lineId(element);
-      if (element.matches('.tx-desc')) {
-        const f = makeFocus({ id, start: 0, end: 0 });
-        run(dispatch(session, doc, f, { type: 'input-desc', text }));
-      } else {
-        const range = getSelectionOffsets(element);
-        const focus = makeFocus({ id, start: range?.start, end: range?.end });
-        run(dispatch(session, doc, focus, { type: 'input-line', text }));
-        if (range) cachedSelection = { id, ...range };
-      }
+      const range = getSelectionOffsets(element);
+      const focus = makeFocus({ id, start: range?.start, end: range?.end });
+      run(dispatch(session, doc, focus, { type: 'input-line', text }));
+      if (range) cachedSelection = { id, ...range };
     }
     reveal(false);
     return true;
@@ -796,15 +771,6 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
 
   function focus(e) {
     if (!body() || !e.target.matches?.(editorSelector)) return;
-    // 焦点从注释框移走且注释为空 → 关掉编辑态
-    if (ui.mDescEdit != null) {
-      const n = current()?.outline[ui.mDescEdit];
-      const stillDesc = e.target.matches?.(`[data-idx="${ui.mDescEdit}"] .tx-desc`);
-      if (!stillDesc && (!n || !(n.desc || '').trim())) {
-        ui.mDescEdit = null;
-        render();
-      }
-    }
     ui.mLine = lineId(e.target) || null;
     if (cachedSelection?.id !== (ui.mLine || 'title')) cachedSelection = null;
     refreshActive();
@@ -828,7 +794,7 @@ export function createMobileEditor({ root, ui, current, render, touch, toast }) 
 
   function dismiss(e) {
     if (concerto.state() === CONCERTO.IDLE) return;
-    if (e.target.closest?.(`${chromeSelector}, .mi-title, .mi-ol .tx, .mi-ol .tx-desc, .mi-ol .caret, .mi-ol .bul`)) return;
+    if (e.target.closest?.(`${chromeSelector}, .mi-title, .mi-ol .tx, .mi-ol .caret, .mi-ol .bul`)) return;
     document.activeElement?.blur?.();
     hideToolbar();
   }
